@@ -123,12 +123,28 @@ Ekhono demo OTP screen e dekhay. Asol SMS er jonno:
 5. Environment Variables e dao: `ADSENSE_CLIENT_ID`, `ADSENSE_SLOT_ID` → Redeploy
 6. Ad box e asol ad dekhabe. Na hole demo ad thakbe (labeled).
 
-### 5) Asol earning niye sotti kotha
-- Site-er dashboard e jei ₹2/visit, ₹1.2/game dekha jay — seta **estimated model**, kono bank e auto taka ase na.
-- Asol taka asbe sudhu: (a) AdSense approved + user ad dekhe/click kore, ba (b) kono sponsor tomake direct pay kore.
-- **Traffic na hole earning nei.** Age bondhu/groups e link share koro, tarpor AdSense bosao.
+### 5) Sponsor link system (domain kinte hobe na)
+Tumi bolechile domain kinbe na — tai eta-i asol rasta. Step:
 
-### 6) Naya env var gulo ek jaygay
+1. Live site e jao: `https://captcha-earn-c9ye.onrender.com/admin.html` → password `amar12345` (change korte chaile `.env` e `ADMIN_PASSWORD`)
+2. **🔗 Sponsor Links (Your Real Commission)** card-e jao
+3. Niche gulo fill koro:
+   - **Offer title** — jemon `Join Test App`
+   - **Full referral URL** — tumar affiliate link, pura `https://...` (affiliate code link-e thakle-i commission track hoy)
+   - **Description** — 1 line offer details
+   - **Emoji icon** — jemon 🎁
+   - **Estimated ₹ per click** — nijer hisab-er jonno (optional, 0 rakha jay)
+   - ✅ **Show this offer on the website** tick thakle link public e dekhabe
+4. **＋ Add Sponsor Link** chapo → link website-er **Sponsored Offers** section e chole jabe
+5. Koiu visitor link-e chaple admin-er **Sponsor Clicks** barbe, **Sponsor Est. Income** hisab hoye jabe. Link-er niche Edit / Hide / Delete button ache.
+6. ⚠️ **Sotti kotha:** website shudhu link dekhay ar click gono kore. Tomake taka dey sponsor company — tar affiliate rules (signup/kin/etc.) puron korle-i commission asbe. Ei site theke kono auto payment nei.
+
+### 6) Asol earning niye sotti kotha
+- Site-er dashboard e jei ₹2/visit, ₹1.2/game dekha jay — seta **estimated model**, kono bank e auto taka ase na.
+- Asol taka asbe sudhu: (a) AdSense approved + user ad dekhe/click kore, ba (b) sponsor-er affiliate program e user tumar link diye signup/purchase kore.
+- **Traffic na hole earning nei.** Age bondhu/groups e link share koro, tarpor AdSense/sponsor link bosao.
+
+### 7) Naya env var gulo ek jaygay
 | Key | Value |
 |---|---|
 | `ADMIN_PASSWORD` | notun password |

@@ -71,20 +71,21 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 - User: 20 ta game = ₹10 → withdrawal
 - Beshi user asle beshi income. Fake/bot game khelle balance barbe na — captcha server miliye dekhe.
 
-## 🆕 Notun (2026-12-18): Real SMS, AdSense, PWA, English UI, Logo
+## 🆕 Notun (2026-12-18): Real SMS, AdSense, Sponsor links, PWA, English UI, Logo
 
 - **English UI:** Website ar admin panel ekhon pura English.
 - **Logo:** `public/logo.svg` (AI image tool er credential error hoyechilo, tai vector logo use kora hoyeche).
 - **PWA install system:** `manifest.json` + `sw.js` + header e **Install App** button — website ta phone e app hisabe install hobe.
 - **Real SMS OTP (MSG91):** `.env` e `MSG91_AUTHKEY` ar `MSG91_OTP_TEMPLATE_ID` set korlei demo OTP bondho hoye asol SMS jabe. MSG91 nije OTP generate ar verify kore. 45-second resend cooldown ache.
 - **Google AdSense:** `.env` e `ADSENSE_CLIENT_ID` ar `ADSENSE_SLOT_ID` set korlei ad box e asol ad bosbe. Na hole demo ad dekhabe.
-- **`/api/config`** endpoint site ke bolle SMS/AdSense connected kina.
+- **Sponsor link system:** Admin panel e nijer affiliate/referral link bosate parbo. Visitors site-er **Sponsored Offers** section e dekhe click korle click count track hoy. Komishon sponsor company pay kore — website sudhu link dekhay ar click gono kore.
+- **`/api/config`** endpoint site ke bolle SMS/AdSense connected kina; `/api/sponsors` public sponsor links dey; `/api/sponsor/click` click track kore.
 - **Admin income numbers ekhon "estimated" hisebe mark kora** — asol taka sudhu AdSense/sponsor theke asbe.
 
 ### ⚠️ Asol earning niye sotti kotha
 Site er ₹0.5 per game, ₹2/visit — eta **estimated model**, kono bank theke auto taka ase na. Asol taka paben jodi:
 1. AdSense approved hoy (own domain lagbe, free `onrender.com` domain manbe na) **ar** user ad dekhe/click kore, ba
-2. Kono sponsor direct pay kore.
+2. Kono sponsor-er affiliate program e tumar referral link diye user signup/kin kore — commission sponsor company theke asbe (site-er sponsor link system diye eta track kora jay, kintu commission site pay kore na).
 
 Bina traffic e kono earning hoy na — tai first step holo user ana.
 
@@ -99,6 +100,14 @@ Bina traffic e kono earning hoy na — tai first step holo user ana.
 1. [google.com/adsense](https://google.com/adsense) e account kholo (own domain lagbe)
 2. Site e AdSense code verify koro → Ad unit banao → client ID (`ca-pub-...`) ar slot ID copy koro
 3. Environment Variables e `ADSENSE_CLIENT_ID`, `ADSENSE_SLOT_ID` dao → redeploy
+
+### Sponsor link setup (domain lagbe na, kharcha-o nei)
+1. `/admin.html` e login koro → **🔗 Sponsor Links** card e jao
+2. Offer title, pura referral URL (`https://...`, tumar affiliate code sathe), description, emoji icon, aro "Estimated ₹ per click" (nijer hisab-er jonno, optional) dao → **Add Sponsor Link**
+3. Link-ta website-er **Sponsored Offers** section e dekhabe. Visitor click korle admin e **Sponsor Clicks** barbe ar **Sponsor Est. Income** hisab hoye jabe
+4. Edit / Hide / Delete button ache. Hide korle link public e dekhabe na
+5. ⚠️ website shudhu click gono kore — asol commission pate hole tumar sponsor-er affiliate account thakte hobe ar tar rules manle hobe (signup, purchase, etc.). Kono link diye "guaranteed" income nei.
+6. Security: shudhu `http://` / `https://` link accept hoy (`javascript:` block kora hoy).
 
 ### App install kora
 Site kholo → header e **Install App** button chapo (Chrome/Edge) → phone e app er moto install hobe. iOS e Safari → Share → Add to Home Screen.

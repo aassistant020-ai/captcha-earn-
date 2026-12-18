@@ -49,11 +49,16 @@ function loadDB() {
       transactions: [], // {phone,type,amount,detail,at}
       withdrawals: [],  // {id,phone,upiId,amount,status,at,decidedAt}
       notifications: [],// owner notifications
-      stats: { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, paidOut: 0 },
+      sponsors: [],     // {id,title,url,description,icon,estimate,active,clicks,lastClickedAt,createdAt}
+      stats: { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, paidOut: 0 },
     };
   }
 }
 let db = loadDB();
+// Migration for databases created before the sponsor system existed.
+if (!Array.isArray(db.sponsors)) db.sponsors = [];
+if (!db.stats) db.stats = { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, paidOut: 0 };
+if (typeof db.stats.sponsorClicks !== 'number') db.stats.sponsorClicks = 0;
 function saveDB() { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); }
 function round2(n) { return Math.round(n * 100) / 100; }
 function notify(title, msg) {
@@ -120,6 +125,28 @@ function otpConfig() {
   return { smsLive: SMS_LIVE, adsense: { enabled: !!(ADSENSE_CLIENT_ID && ADSENSE_SLOT_ID), clientId: ADSENSE_CLIENT_ID, slotId: ADSENSE_SLOT_ID }, incomeMode: 'estimated' };
 }
 
+// ---------- Sponsor links ----------
+// Only http(s) URLs are allowed — no javascript:/data: schemes.
+function safeSponsorUrl(raw) {
+  try {
+    const u = new URL(String(raw || '').trim());
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    return u.toString();
+  } catch { return null; }
+}
+function publicSponsors() {
+  return db.sponsors.filter(s => s.active).map(s => ({
+    id: s.id,
+    title: s.title,
+    url: s.url,
+    description: s.description || '',
+    icon: s.icon || '🔗'
+  }));
+}
+function sponsorEstimate() {
+  return round2(db.sponsors.reduce((sum, s) => sum + (Number(s.clicks) || 0) * (Number(s.estimate) || 0), 0));
+}
+
 // ---------- API ----------
 async function handleAPI(req, res, url) {
   const body = req.method === 'POST' ? await readBody(req) : {};
@@ -136,6 +163,20 @@ async function handleAPI(req, res, url) {
 
   // Public config (PWA / AdSense / income mode)
   if (p === '/api/config' && req.method === 'GET') return sendJSON(res, 200, { ok: true, ...otpConfig() });
+
+  // Public sponsor links (owner-configured affiliate/referral offers)
+  if (p === '/api/sponsors' && req.method === 'GET') return sendJSON(res, 200, { ok: true, sponsors: publicSponsors() });
+
+  // Track a sponsor click — works for visitors who are not logged in
+  if (p === '/api/sponsor/click' && req.method === 'POST') {
+    const s = db.sponsors.find(x => x.id === String(body.id || ''));
+    if (!s || !s.active) return sendJSON(res, 404, { error: 'Sponsor link not available' });
+    s.clicks = (Number(s.clicks) || 0) + 1;
+    s.lastClickedAt = new Date().toISOString();
+    db.stats.sponsorClicks = (Number(db.stats.sponsorClicks) || 0) + 1;
+    saveDB();
+    return sendJSON(res, 200, { ok: true, clicks: s.clicks });
+  }
 
   // OTP send — real SMS via MSG91 when configured, demo code otherwise
   if (p === '/api/auth/send-otp') {
@@ -246,7 +287,7 @@ async function handleAPI(req, res, url) {
     const user = getUserFromReq(req);
     if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     user.ads++; user.games++;
-    credit(user, RATES.perAdUser, 'ad', 'Ad dekha complete');
+    credit(user, RATES.perAdUser, 'ad', 'Ad watched');
     db.stats.adIncome = round2(db.stats.adIncome + RATES.perAdOwner);
     db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perAdOwner);
     saveDB();
@@ -270,14 +311,64 @@ async function handleAPI(req, res, url) {
     return sendJSON(res, 200, { ok: true, withdrawal: w, balance: user.balance, message: 'Withdrawal request submitted. After the owner approves it, the money is sent to your UPI ID.' });
   }
 
+  // ---- Admin: sponsor link management ----
+  if (p === '/api/admin/sponsors' && req.method === 'POST') {
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
+    const title = String(body.title || '').trim();
+    const url = safeSponsorUrl(body.url);
+    if (!title) return sendJSON(res, 400, { error: 'Please enter an offer title' });
+    if (!url) return sendJSON(res, 400, { error: 'Please enter a valid http(s) referral URL' });
+    const s = {
+      id: crypto.randomBytes(4).toString('hex'),
+      title, url,
+      description: String(body.description || '').trim().slice(0, 200),
+      icon: String(body.icon || '🔗').trim().slice(0, 8) || '🔗',
+      estimate: Math.max(0, round2(parseFloat(body.estimate) || 0)),
+      active: body.active !== false,
+      clicks: 0,
+      createdAt: new Date().toISOString(),
+    };
+    db.sponsors.unshift(s);
+    saveDB();
+    notify('🔗 Sponsor Link Added', `${s.title} → ${s.url}`);
+    return sendJSON(res, 200, { ok: true, sponsor: s });
+  }
+  if (p.startsWith('/api/admin/sponsors/') && req.method === 'POST') {
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
+    const id = p.split('/').pop();
+    const s = db.sponsors.find(x => x.id === id);
+    if (!s) return sendJSON(res, 404, { error: 'Sponsor link not found' });
+    if (body.delete === true) {
+      db.sponsors = db.sponsors.filter(x => x.id !== id);
+      saveDB();
+      return sendJSON(res, 200, { ok: true, deleted: true });
+    }
+    if (body.title !== undefined) {
+      const t = String(body.title).trim();
+      if (!t) return sendJSON(res, 400, { error: 'Please enter an offer title' });
+      s.title = t;
+    }
+    if (body.url !== undefined) {
+      const u = safeSponsorUrl(body.url);
+      if (!u) return sendJSON(res, 400, { error: 'Please enter a valid http(s) referral URL' });
+      s.url = u;
+    }
+    if (body.description !== undefined) s.description = String(body.description).trim().slice(0, 200);
+    if (body.icon !== undefined) s.icon = String(body.icon).trim().slice(0, 8) || '🔗';
+    if (body.estimate !== undefined) s.estimate = Math.max(0, round2(parseFloat(body.estimate) || 0));
+    if (body.active !== undefined) s.active = !!body.active;
+    saveDB();
+    return sendJSON(res, 200, { ok: true, sponsor: s });
+  }
+
   // ---- Admin ----
   if (p === '/api/admin/telegram-status') {
-    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
     const ok = !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
     return sendJSON(res, 200, { ok, configured: ok, message: ok ? 'Telegram is configured ✅' : 'Telegram token/chat-id not set — see DEPLOY-BN.md' });
   }
   if (p === '/api/admin/test-telegram') {
-    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
     const t = process.env.TELEGRAM_BOT_TOKEN, c = process.env.TELEGRAM_CHAT_ID;
     if (!t || !c) return sendJSON(res, 400, { error: 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in your environment first (see DEPLOY-BN.md), then retry' });
     try {
@@ -291,19 +382,21 @@ async function handleAPI(req, res, url) {
     } catch (e) { return sendJSON(res, 500, { error: 'Could not reach Telegram: ' + e.message }); }
   }
   if (p === '/api/admin/stats') {
-    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
     const pending = db.withdrawals.filter(w => w.status === 'pending').length;
     return sendJSON(res, 200, {
       ok: true, rates: RATES, stats: db.stats, ...otpConfig(),
       totalUsers: Object.keys(db.users).length, totalGames: Object.values(db.users).reduce((s,u)=>s+(u.games||0),0),
       pendingWithdrawals: pending,
+      sponsors: db.sponsors,
+      sponsorEstimate: sponsorEstimate(),
       users: Object.values(db.users).slice(-50).reverse(),
       withdrawals: db.withdrawals.slice(0, 100),
       notifications: db.notifications.slice(0, 30),
     });
   }
   if (p.startsWith('/api/admin/withdrawals/')) {
-    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
     const id = p.split('/').pop();
     const w = db.withdrawals.find(x => x.id === id);
     if (!w) return sendJSON(res, 404, { error: 'Request not found' });

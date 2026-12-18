@@ -6,6 +6,7 @@ let adReady = false;
 let adTimerRunning = false;
 let appConfig = { adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
 let deferredInstallPrompt = null;
+let sponsorLinks = [];
 
 // Track visit for owner analytics.
 fetch('/api/track-visit', { method: 'POST' }).catch(() => {});
@@ -97,6 +98,49 @@ function renderAdBox() {
   timer.className = 'muted';
   timer.textContent = 'Click the button below to start the ad.';
   box.appendChild(timer);
+}
+
+// ---------- Sponsor links ----------
+function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function safeLink(u) {
+  try { const x = new URL(String(u || '')); return (x.protocol === 'http:' || x.protocol === 'https:') ? x.href : null; }
+  catch { return null; }
+}
+async function loadSponsors() {
+  try {
+    const d = await api('/api/sponsors');
+    sponsorLinks = Array.isArray(d.sponsors) ? d.sponsors : [];
+  } catch (e) { sponsorLinks = []; }
+  renderSponsors();
+}
+function renderSponsors() {
+  const box = document.getElementById('sponsorList');
+  if (!box) return;
+  const empty = '<p class="muted center" style="grid-column:1/-1">No sponsored offers yet. Please check back later.</p>';
+  const cards = sponsorLinks.map(s => {
+    if (!safeLink(s.url)) return '';
+    return `<div class="game-card">
+      <div class="game-icon">${esc(s.icon || '🔗')}</div>
+      <h3>${esc(s.title)}</h3>
+      <p>${esc(s.description || 'Visit the sponsor to learn more.')}</p>
+      <button class="btn primary full" onclick="openSponsor('${esc(s.id)}')">Visit Offer ↗</button>
+      <small class="muted">Sponsored • Opens in a new tab</small>
+    </div>`;
+  }).join('');
+  box.innerHTML = cards || empty;
+}
+async function openSponsor(id) {
+  let s = sponsorLinks.find(x => x.id === id);
+  if (!s) {
+    try { const d = await api('/api/sponsors'); s = (d.sponsors || []).find(x => x.id === id); }
+    catch { return; }
+  }
+  const url = s && safeLink(s.url);
+  if (!url) return;
+  // Count the click before opening. This is only a count on our site —
+  // the actual commission is paid by the sponsor, if their program allows it.
+  fetch('/api/sponsor/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
+  window.open(url, '_blank', 'noopener');
 }
 
 // ---------- OTP Login ----------
@@ -306,4 +350,5 @@ registerServiceWorker();
 renderHeader();
 shufflePuzzle();
 loadConfig();
+loadSponsors();
 if (token) { refreshDashboard(); newCaptcha(); } else { drawCaptchaDemo(); }

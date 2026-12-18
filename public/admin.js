@@ -61,6 +61,9 @@ function renderAdmin(d){
     ${w.status==='pending'?`<button class="btn small" style="background:#16c784;color:#04150c" onclick="decide('${w.id}','approved')">✅ Approve (Mark Paid)</button> <button class="btn small" style="background:#ff6b6b" onclick="decide('${w.id}','rejected')">❌ Reject</button>`:''}
     </span></div>`).join('') : '<p class="muted">No withdrawal requests yet.</p>';
   userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>📱 ${u.phone} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
+  stSponsorClicks.textContent = (d.stats && d.stats.sponsorClicks) || 0;
+  stSponsorIncome.textContent = fmt(d.sponsorEstimate || 0);
+  renderSponsorAdmin(d.sponsors || []);
   checkTelegramStatus();
 }
 async function testTelegram(){
@@ -85,4 +88,88 @@ async function decide(id,status){
   alert(status==='approved'?'✅ Approved! Now send the money to the user\'s UPI ID.':'Rejected — the user\'s balance has been restored.');
   loginAdmin();
 }
+// ---------- Sponsor link management ----------
+let editingSponsorId = '';
+let adminSponsors = [];
+function escA(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setSpMsg(text, ok){
+  const el=document.getElementById('spMsg');
+  if(el){ el.textContent=text; el.className='msg '+(ok?'ok':'err'); }
+}
+function clearSponsorForm(){
+  editingSponsorId='';
+  ['spTitle','spUrl','spDesc','spIcon','spEstimate'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  document.getElementById('spActive').checked=true;
+  document.getElementById('spSaveBtn').textContent='＋ Add Sponsor Link';
+  document.getElementById('spCancelBtn').classList.add('hidden');
+}
+function sponsorPayload(){
+  return {
+    title: document.getElementById('spTitle').value.trim(),
+    url: document.getElementById('spUrl').value.trim(),
+    description: document.getElementById('spDesc').value.trim(),
+    icon: document.getElementById('spIcon').value.trim() || '🔗',
+    estimate: document.getElementById('spEstimate').value,
+    active: document.getElementById('spActive').checked
+  };
+}
+async function saveSponsor(){
+  const p=sponsorPayload();
+  if(!p.title || !p.url){ setSpMsg('Please enter an offer title and a full referral URL.', false); return; }
+  const path=editingSponsorId ? '/api/admin/sponsors/'+editingSponsorId : '/api/admin/sponsors';
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify(p)});
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||'Could not save sponsor link');
+    setSpMsg(editingSponsorId?'Sponsor link updated ✅':'Sponsor link added ✅', true);
+    clearSponsorForm();
+    await loginAdmin();
+  }catch(e){ setSpMsg(e.message,false); }
+}
+function editSponsor(id){
+  const s=adminSponsors.find(x=>x.id===id); if(!s) return;
+  editingSponsorId=id;
+  document.getElementById('spTitle').value=s.title||'';
+  document.getElementById('spUrl').value=s.url||'';
+  document.getElementById('spDesc').value=s.description||'';
+  document.getElementById('spIcon').value=s.icon||'';
+  document.getElementById('spEstimate').value=s.estimate||'';
+  document.getElementById('spActive').checked=!!s.active;
+  document.getElementById('spSaveBtn').textContent='💾 Update Sponsor Link';
+  document.getElementById('spCancelBtn').classList.remove('hidden');
+  document.getElementById('spTitle').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function cancelSponsorEdit(){ clearSponsorForm(); setSpMsg('Edit cancelled.', true); }
+async function toggleSponsor(id){
+  const s=adminSponsors.find(x=>x.id===id); if(!s) return;
+  const r=await fetch('/api/admin/sponsors/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({active:!s.active})});
+  if(!r.ok){ const d=await r.json(); setSpMsg(d.error||'Could not update link',false); return; }
+  await loginAdmin();
+}
+async function deleteSponsor(id){
+  if(!confirm('Delete this sponsor link?')) return;
+  const r=await fetch('/api/admin/sponsors/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({delete:true})});
+  if(!r.ok){ const d=await r.json(); setSpMsg(d.error||'Could not delete link',false); return; }
+  setSpMsg('Sponsor link deleted.', true);
+  await loginAdmin();
+}
+function renderSponsorAdmin(list){
+  adminSponsors=Array.isArray(list)?list:[];
+  const box=document.getElementById('sponsorAdminList'); if(!box) return;
+  if(!adminSponsors.length){ box.innerHTML='No sponsor links yet. Add your first referral link above.'; return; }
+  box.innerHTML=adminSponsors.map(s=>`
+    <div class="tx-item" style="flex-wrap:wrap;align-items:flex-start">
+      <span style="flex:1;min-width:220px">
+        <b>${escA(s.icon||'🔗')} ${escA(s.title)}</b> <span class="status ${s.active?'approved':'pending'}">${s.active?'Active':'Hidden'}</span><br>
+        <small class="muted">${escA(s.url)}</small><br>
+        <small class="muted">${escA(s.description||'')} • Est. ₹${Number(s.estimate||0).toFixed(2)}/click • ${s.clicks||0} clicks${s.lastClickedAt?' • last '+new Date(s.lastClickedAt).toLocaleString('en-IN'):''}</small>
+      </span>
+      <span style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn small" onclick="toggleSponsor('${escA(s.id)}')">${s.active?'Hide':'Show'}</button>
+        <button class="btn small" onclick="editSponsor('${escA(s.id)}')">Edit</button>
+        <button class="btn small" style="background:#ff6b6b" onclick="deleteSponsor('${escA(s.id)}')">Delete</button>
+      </span>
+    </div>`).join('');
+}
+
 if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); } else { loadAdminConfig(); }

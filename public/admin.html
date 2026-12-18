@@ -37,6 +37,8 @@
     <div class="stat"><small>📺 Ad Income (Estimated)</small><b id="stAdIncome">₹0</b></div>
     <div class="stat" style="border-color:#ffb02066"><small>💰 TOTAL OWNER INCOME (ESTIMATED)</small><b id="stTotal" style="color:#ffb020">₹0</b></div>
     <div class="stat"><small>✅ Paid to Users</small><b id="stPaid">₹0</b></div>
+    <div class="stat"><small>🔗 Sponsor Clicks</small><b id="stSponsorClicks">0</b></div>
+    <div class="stat"><small>🔗 Sponsor Est. Income</small><b id="stSponsorIncome">₹0</b></div>
   </div>
 
   <div class="card"><h3>🔔 Notifications (Withdrawal requests will appear here)</h3><div id="notifList" class="muted">No notifications yet.</div>
@@ -54,12 +56,32 @@
 
   <div class="card"><h3>👥 Users</h3><div id="userList">Loading...</div></div>
 
+  <div class="card"><h3>🔗 Sponsor Links (Your Real Commission)</h3>
+    <p class="muted">Add your own affiliate/referral links here. Visitors see them in the <b>Sponsored Offers</b> section and every click is counted below. <b>Important:</b> the commission is paid by the sponsor company through its own affiliate program — this website only displays and counts the clicks.</p>
+    <input id="spTitle" placeholder="Offer title (e.g. Join Any App)" maxlength="80">
+    <input id="spUrl" type="url" placeholder="Full referral URL (https://...)" >
+    <input id="spDesc" placeholder="Short description (optional)" maxlength="200">
+    <div class="row">
+      <input id="spIcon" placeholder="Emoji icon (e.g. 🎁)" maxlength="8" style="flex:0 0 160px">
+      <input id="spEstimate" type="number" min="0" step="0.01" placeholder="Estimated ₹ per click (your records)">
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0;color:#9aa3c7;font-size:14px">
+      <input id="spActive" type="checkbox" checked style="width:auto;margin:0"> Show this offer on the website
+    </label>
+    <button id="spSaveBtn" class="btn primary" onclick="saveSponsor()">＋ Add Sponsor Link</button>
+    <button id="spCancelBtn" class="btn small hidden" onclick="cancelSponsorEdit()">Cancel edit</button>
+    <p id="spMsg" class="msg"></p>
+    <hr style="border-color:#ffffff18;margin:16px 0">
+    <div id="sponsorAdminList" class="muted">Loading...</div>
+  </div>
+
   <div class="card"><h3>ℹ️ Income Model (Estimated)</h3>
     <table><tr><th>Source</th><th>Owner Earns (Estimated)</th><th>User Earns</th></tr>
     <tr><td>Website visit</td><td>₹2.0</td><td>—</td></tr>
     <tr><td>Captcha / Puzzle game</td><td>₹1.2</td><td>₹0.5</td></tr>
-    <tr><td>Ad view</td><td>₹2.5</td><td>₹0.5</td></tr></table>
-    <p class="muted" style="margin-top:10px">Real revenue comes from an ad network (such as Google AdSense) or sponsors. The figures shown here are an estimated model only — rates can be adjusted in <code>server.js</code> under <code>RATES</code>.</p>
+    <tr><td>Ad view</td><td>₹2.5</td><td>₹0.5</td></tr>
+    <tr><td>🔗 Sponsor click</td><td>Your own rate (set per link)</td><td>—</td></tr></table>
+    <p class="muted" style="margin-top:10px">Real revenue comes from an ad network (such as Google AdSense) or from a sponsor's own affiliate program. The figures shown here are an estimated model only — rates can be adjusted in <code>server.js</code> under <code>RATES</code>. Sponsor commission is paid by the sponsor company, not by this website.</p>
   </div>
 </section>
 <script src="admin.js"></script>
