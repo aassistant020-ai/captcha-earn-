@@ -88,3 +88,52 @@ Withdrawal request ele tomar phone e Telegram message asbe.
 - **Login OTP asche na?** Demo mode e OTP screen ei dekhay. Real SMS er jonno MSG91/Twilio lagbe (paid).
 - **Balance reset hoye gelo?** Free hosting er data reset hoy — eta normal, demo te hobe.
 - **Site khulche na?** Hosting er dashboard e Logs dekho; `node server.js` local e chole kina age check koro.
+
+---
+
+## 🆕 Ebar notun kaj (English UI + app install + asol SMS + AdSense)
+
+### 1) Website English hoyeche, logo bosano hoyeche
+Homepage ar admin panel — sob English. Logo `public/logo.svg` (AI image tool credential error deoya nay, tai vector logo). Site e header e logo dekhabe.
+
+### 2) App hisabe install (PWA)
+Live site kholo → header e **Install App** button chapo → Chrome/Edge e "Add to Home screen" popup asbe → Install koro. Phone e app er moto khulbe ( address bar thakbe na). iOS hole: Safari → Share → Add to Home Screen.
+
+### 3) Asol SMS OTP (MSG91) — account setup step
+Ekhono demo OTP screen e dekhay. Asol SMS er jonno:
+
+1. [msg91.com](https://msg91.com) e jao → **Sign Up** → email/phone verify → **KYC** complete koro (PAN/Aadhar ba business doc — eta compulsory)
+2. Dashboard e **DLT** section e jao → Entity ID ar sender header (6 digit) add koro. DLT registration na korle India e SMS jay na.
+3. **OTP → Templates** e jao → naya template: `Your login OTP is ##OTP##` → DLT template ID link koro → **template ID** copy koro
+4. **Auth Key** copy koro (dashboard er upore pabe)
+5. Account e **balance recharge** koro (₹100 diye trial chalbe; per SMS ~₹0.15–0.25)
+6. Render/Vercel → Environment Variables e 2 ta add koro:
+   - `MSG91_AUTHKEY` = auth key
+   - `MSG91_OTP_TEMPLATE_ID` = template ID
+7. **Redeploy/Restart** koro → abar login try koro → OTP SMS e asbe (screen e ar dekhabe na). Age MSG91 verify kore, tai site e code local e rakha hoy na.
+8. Jodi SMS na ase: MSG91 dashboard e **Logs/DLR** dekho; number `91XXXXXXXXXX` format e jacche kina check koro; template `##OTP##` thik ache kina dekho.
+
+> Login page e 45-second resend cooldown ache — baar baar OTP chaple 429 error asbe, eta normal.
+
+### 4) Google AdSense (asol ad income) — account nei hole age banao
+1. [google.com/adsense](https://google.com/adsense) e Google account diye signup koro
+2. Site URL diye application dao. **Samoy lage (din/mas)**, approval guaranteed na.
+3. ⚠️ Free `*.onrender.com` / `*.vercel.app` domain diye approval milbe na — nijer domain (`tomarsite.in`, ~₹500/year) lagbe. Domain kine Render e Custom Domain e bosao.
+4. Approval er por AdSense → Ads → Ad unit banao → `ca-pub-...` client ID ar slot ID copy koro
+5. Environment Variables e dao: `ADSENSE_CLIENT_ID`, `ADSENSE_SLOT_ID` → Redeploy
+6. Ad box e asol ad dekhabe. Na hole demo ad thakbe (labeled).
+
+### 5) Asol earning niye sotti kotha
+- Site-er dashboard e jei ₹2/visit, ₹1.2/game dekha jay — seta **estimated model**, kono bank e auto taka ase na.
+- Asol taka asbe sudhu: (a) AdSense approved + user ad dekhe/click kore, ba (b) kono sponsor tomake direct pay kore.
+- **Traffic na hole earning nei.** Age bondhu/groups e link share koro, tarpor AdSense bosao.
+
+### 6) Naya env var gulo ek jaygay
+| Key | Value |
+|---|---|
+| `ADMIN_PASSWORD` | notun password |
+| `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Telegram setup (age hoye geche) |
+| `MSG91_AUTHKEY` / `MSG91_OTP_TEMPLATE_ID` | real SMS |
+| `ADSENSE_CLIENT_ID` / `ADSENSE_SLOT_ID` | real ads |
+
+Sob add korar por **ekbari redeploy** korlei hobe.

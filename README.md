@@ -70,3 +70,35 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 ## Earning hisab mone rakho
 - User: 20 ta game = ₹10 → withdrawal
 - Beshi user asle beshi income. Fake/bot game khelle balance barbe na — captcha server miliye dekhe.
+
+## 🆕 Notun (2026-12-18): Real SMS, AdSense, PWA, English UI, Logo
+
+- **English UI:** Website ar admin panel ekhon pura English.
+- **Logo:** `public/logo.svg` (AI image tool er credential error hoyechilo, tai vector logo use kora hoyeche).
+- **PWA install system:** `manifest.json` + `sw.js` + header e **Install App** button — website ta phone e app hisabe install hobe.
+- **Real SMS OTP (MSG91):** `.env` e `MSG91_AUTHKEY` ar `MSG91_OTP_TEMPLATE_ID` set korlei demo OTP bondho hoye asol SMS jabe. MSG91 nije OTP generate ar verify kore. 45-second resend cooldown ache.
+- **Google AdSense:** `.env` e `ADSENSE_CLIENT_ID` ar `ADSENSE_SLOT_ID` set korlei ad box e asol ad bosbe. Na hole demo ad dekhabe.
+- **`/api/config`** endpoint site ke bolle SMS/AdSense connected kina.
+- **Admin income numbers ekhon "estimated" hisebe mark kora** — asol taka sudhu AdSense/sponsor theke asbe.
+
+### ⚠️ Asol earning niye sotti kotha
+Site er ₹0.5 per game, ₹2/visit — eta **estimated model**, kono bank theke auto taka ase na. Asol taka paben jodi:
+1. AdSense approved hoy (own domain lagbe, free `onrender.com` domain manbe na) **ar** user ad dekhe/click kore, ba
+2. Kono sponsor direct pay kore.
+
+Bina traffic e kono earning hoy na — tai first step holo user ana.
+
+### MSG91 setup (sroke 5 min, KYC lagbe)
+1. [msg91.com](https://msg91.com) e signup → KYC complete koro
+2. DLT entity ID + sender header add koro
+3. OTP section e template banao: `Your login OTP is ##OTP##` (DLT template er sathe match korte hobe) → template ID copy koro
+4. Auth key copy koro → Render/Vercel er Environment Variables e `MSG91_AUTHKEY`, `MSG91_OTP_TEMPLATE_ID` dao → redeploy
+5. Per SMS cost ~₹0.15–0.25 + DLT charge — age balance recharge korte hobe
+
+### AdSense setup
+1. [google.com/adsense](https://google.com/adsense) e account kholo (own domain lagbe)
+2. Site e AdSense code verify koro → Ad unit banao → client ID (`ca-pub-...`) ar slot ID copy koro
+3. Environment Variables e `ADSENSE_CLIENT_ID`, `ADSENSE_SLOT_ID` dao → redeploy
+
+### App install kora
+Site kholo → header e **Install App** button chapo (Chrome/Edge) → phone e app er moto install hobe. iOS e Safari → Share → Add to Home Screen.

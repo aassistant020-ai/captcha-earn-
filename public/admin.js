@@ -1,12 +1,48 @@
+
 let adminPass = localStorage.getItem('adminPass') || '';
+let adminConfig = { adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
+
 function logoutAdmin(){ localStorage.removeItem('adminPass'); location.reload(); }
+
+async function loadAdminConfig(){
+  try{
+    const r = await fetch('/api/config');
+    const d = await r.json();
+    if(r.ok && d && typeof d === 'object'){
+      adminConfig = {
+        adsense: {
+          enabled: !!(d.adsense && d.adsense.enabled),
+          clientId: String((d.adsense && d.adsense.clientId) || ''),
+          slotId: String((d.adsense && d.adsense.slotId) || '')
+        },
+        incomeMode: d.incomeMode || 'estimated'
+      };
+    }
+  }catch(e){ /* keep defaults */ }
+  renderAdsenseStatus();
+}
+
+function renderAdsenseStatus(){
+  const el = document.getElementById('adsenseStatusLine');
+  if(!el) return;
+  const enabled = adminConfig.adsense && adminConfig.adsense.enabled;
+  if(enabled){
+    el.textContent = 'AdSense connected. Real payouts depend on your actual AdSense/sponsor revenue; dashboard totals below are still estimated model values.';
+    el.style.color = '#2ee59d';
+  } else {
+    el.textContent = 'AdSense not connected. Showing demo/estimated model earnings only; connect AdSense to earn real ad revenue.';
+    el.style.color = '#ffb020';
+  }
+}
+
 async function loginAdmin(){
   adminPass = document.getElementById('adminPass').value;
   try{
     const r = await fetch('/api/admin/stats', { headers:{ 'x-admin-password': adminPass }});
     const d = await r.json();
-    if(!r.ok) throw new Error(d.error||'Vul password');
+    if(!r.ok) throw new Error(d.error||'Incorrect password');
     localStorage.setItem('adminPass', adminPass);
+    await loadAdminConfig();
     renderAdmin(d);
   }catch(e){ document.getElementById('adminMsg').textContent=e.message; document.getElementById('adminMsg').className='msg err'; }
 }
@@ -18,17 +54,17 @@ function renderAdmin(d){
   stVisits.textContent=s.visits; stGames.textContent=d.totalGames; stUsers.textContent=d.totalUsers; stPending.textContent=d.pendingWithdrawals;
   stVisitIncome.textContent=fmt(s.visitIncome); stGameIncome.textContent=fmt(s.gameIncome); stAdIncome.textContent=fmt(s.adIncome);
   stTotal.textContent=fmt(s.ownerIncome); stPaid.textContent=fmt(s.paidOut);
-  notifList.innerHTML = d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('bn-IN')}</small></div>`).join('') : 'Kono notification nei.';
+  notifList.innerHTML = d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('en-IN')}</small></div>`).join('') : 'No notifications yet.';
   wdList.innerHTML = d.withdrawals.length ? d.withdrawals.map(w=>`
-    <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">📱 ${w.phone} • ${new Date(w.at).toLocaleString('bn-IN')} • ID: ${w.id}</small></span>
+    <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">📱 ${w.phone} • ${new Date(w.at).toLocaleString('en-IN')} • ID: ${w.id}</small></span>
     <span><span class="status ${w.status}">${w.status}</span>
-    ${w.status==='pending'?`<button class="btn small" style="background:#16c784;color:#04150c" onclick="decide('${w.id}','approved')">✅ Approve (Paid)</button> <button class="btn small" style="background:#ff6b6b" onclick="decide('${w.id}','rejected')">❌ Reject</button>`:''}
-    </span></div>`).join('') : '<p class="muted">Ekhono kono withdrawal request nei.</p>';
-  userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>📱 ${u.phone} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captcha: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">Ekhono kono user nei.</p>';
+    ${w.status==='pending'?`<button class="btn small" style="background:#16c784;color:#04150c" onclick="decide('${w.id}','approved')">✅ Approve (Mark Paid)</button> <button class="btn small" style="background:#ff6b6b" onclick="decide('${w.id}','rejected')">❌ Reject</button>`:''}
+    </span></div>`).join('') : '<p class="muted">No withdrawal requests yet.</p>';
+  userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>📱 ${u.phone} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
   checkTelegramStatus();
 }
 async function testTelegram(){
-  const el=document.getElementById('tgMsg'); el.textContent='Pathacchi...'; el.className='msg';
+  const el=document.getElementById('tgMsg'); el.textContent='Sending...'; el.className='msg';
   try{
     const r=await fetch('/api/admin/test-telegram',{method:'POST',headers:{'x-admin-password':adminPass}});
     const d=await r.json();
@@ -46,7 +82,7 @@ async function checkTelegramStatus(){
 async function decide(id,status){
   const r=await fetch('/api/admin/withdrawals/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({status})});
   const d=await r.json(); if(!r.ok) return alert(d.error||'Error');
-  alert(status==='approved'?'✅ Approved! Ekhon user er UPI te taka pathiye dio.':'Rejected — user er balance fire geche.');
+  alert(status==='approved'?'✅ Approved! Now send the money to the user\'s UPI ID.':'Rejected — the user\'s balance has been restored.');
   loginAdmin();
 }
-if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); }
+if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); } else { loadAdminConfig(); }

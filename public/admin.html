@@ -1,53 +1,65 @@
 <!DOCTYPE html>
-<html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Owner Admin — CaptchaEarn Income Dashboard</title><link rel="stylesheet" href="style.css"></head>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Owner Admin — CaptchaEarn Income Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#6c5cff">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
 <body>
-<header class="nav"><div class="logo">₹ Captcha<span>Earn</span> <small style="font-size:13px;color:#ffb020">OWNER ADMIN</small></div>
-<nav><a href="index.html">← Website</a></nav><button class="btn small" onclick="logoutAdmin()">Logout</button></header>
+<header class="nav">
+  <div class="logo" style="display:flex;align-items:center;gap:10px;">
+    <img src="logo.svg" alt="CaptchaEarn logo" width="36" height="36" style="border-radius:10px">
+    <span>₹ Captcha<span>Earn</span> <small style="font-size:13px;color:#ffb020">OWNER ADMIN</small></span>
+  </div>
+  <nav><a href="index.html">← Website</a></nav>
+  <button class="btn small" onclick="logoutAdmin()">Logout</button>
+</header>
 
 <section id="adminLogin" class="card center-card">
-  <h2>🔐 Owner Login</h2><p class="muted">Admin password dao (default: <b>admin123</b> — live korar age .env te change koro!)</p>
+  <h2>🔐 Owner Login</h2><p class="muted">Enter the admin password (default: <b>admin123</b> — change it in <code>.env</code> before going live).</p>
   <input id="adminPass" type="password" placeholder="Admin password">
-  <button class="btn primary" onclick="loginAdmin()">Dashboard Kholo →</button>
+  <button class="btn primary" onclick="loginAdmin()">Open Dashboard →</button>
   <p id="adminMsg" class="msg"></p>
 </section>
 
 <section id="adminPanel" class="hidden" style="max-width:1100px">
-  <h2 class="section-title">💰 Tomar Income Dashboard</h2>
-  <p class="center muted">Website visit, game ar ad theke owner er income ekhane dekhabe. UPI withdrawal request ele niche notification o asbe.</p>
+  <h2 class="section-title">💰 Owner Income Dashboard</h2>
+  <p class="center muted">Track visits, game activity, ad views, and withdrawal requests. These numbers are <b>estimated model earnings</b>; real payouts come from your connected AdSense/sponsor revenue.</p>
+  <p class="center" id="adsenseStatusLine" style="margin-top:8px;font-weight:700;color:#ffb020">Checking AdSense connection...</p>
   <div class="admin-grid">
-    <div class="stat"><small>👥 Total Visit</small><b id="stVisits">0</b><small>× ₹2 / visit</small></div>
-    <div class="stat"><small>🎮 Total Games</small><b id="stGames">0</b><small>× ₹1.2 owner income</small></div>
+    <div class="stat"><small>👥 Total Visits</small><b id="stVisits">0</b><small>× ₹2 / visit (estimated)</small></div>
+    <div class="stat"><small>🎮 Total Games</small><b id="stGames">0</b><small>× ₹1.2 owner income (estimated)</small></div>
     <div class="stat"><small>📱 Total Users</small><b id="stUsers">0</b></div>
-    <div class="stat"><small>💸 Pending Withdrawal</small><b id="stPending">0</b></div>
-    <div class="stat"><small>🏦 Visit theke Income</small><b id="stVisitIncome">₹0</b></div>
-    <div class="stat"><small>🎮 Game theke Income</small><b id="stGameIncome">₹0</b></div>
-    <div class="stat"><small>📺 Ad theke Income</small><b id="stAdIncome">₹0</b></div>
-    <div class="stat" style="border-color:#ffb02066"><small>💰 TOTAL OWNER INCOME</small><b id="stTotal" style="color:#ffb020">₹0</b></div>
-    <div class="stat"><small>✅ Users ke Paid</small><b id="stPaid">₹0</b></div>
+    <div class="stat"><small>💸 Pending Withdrawals</small><b id="stPending">0</b></div>
+    <div class="stat"><small>🏦 Visit Income (Estimated)</small><b id="stVisitIncome">₹0</b></div>
+    <div class="stat"><small>🎮 Game Income (Estimated)</small><b id="stGameIncome">₹0</b></div>
+    <div class="stat"><small>📺 Ad Income (Estimated)</small><b id="stAdIncome">₹0</b></div>
+    <div class="stat" style="border-color:#ffb02066"><small>💰 TOTAL OWNER INCOME (ESTIMATED)</small><b id="stTotal" style="color:#ffb020">₹0</b></div>
+    <div class="stat"><small>✅ Paid to Users</small><b id="stPaid">₹0</b></div>
   </div>
 
-  <div class="card"><h3>🔔 Notifications (Withdrawal request ele ekhane asbe)</h3><div id="notifList" class="muted">Kono notification nei.</div>
+  <div class="card"><h3>🔔 Notifications (Withdrawal requests will appear here)</h3><div id="notifList" class="muted">No notifications yet.</div>
     <hr style="border-color:#ffffff18;margin:16px 0">
-    <h3>✈️ Telegram Notification</h3>
-    <p class="muted" id="tgStatus">Status check hocche...</p>
-    <button class="btn primary" onclick="testTelegram()">✈️ Test Message Pathao</button>
+    <h3>✈️ Telegram Notifications</h3>
+    <p class="muted" id="tgStatus">Checking status...</p>
+    <button class="btn primary" onclick="testTelegram()">✈️ Send Test Message</button>
     <p id="tgMsg" class="msg"></p>
-    <p class="muted">Setup: Telegram e <b>@BotFather</b> → /newbot → token nao → bot ke ekta message pathao → chat id nao → hosting er Environment Variables e <code>TELEGRAM_BOT_TOKEN</code> ar <code>TELEGRAM_CHAT_ID</code> dao. Puro step <code>DEPLOY-BN.md</code> te ache.</p>
+    <p class="muted">Setup: In Telegram, message <b>@BotFather</b> → /newbot → get the token → send a message to your bot → get the chat ID → set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in your hosting environment variables. See <code>DEPLOY-BN.md</code> for full steps.</p>
   </div>
 
   <div class="card"><h3>💸 UPI Withdrawal Requests</h3>
-    <p class="muted">Approve korle seta "paid" hobe (tomar UPI app theke taka pathiye dio). Reject korle user er balance fire jabe.</p>
+    <p class="muted">Approving marks a request as "paid" (send the money from your UPI app). Rejecting returns the amount to the user's balance.</p>
     <div id="wdList">Loading...</div></div>
 
   <div class="card"><h3>👥 Users</h3><div id="userList">Loading...</div></div>
 
-  <div class="card"><h3>ℹ️ Income Model</h3>
-    <table><tr><th>Source</th><th>Owner Pabe</th><th>User Pabe</th></tr>
+  <div class="card"><h3>ℹ️ Income Model (Estimated)</h3>
+    <table><tr><th>Source</th><th>Owner Earns (Estimated)</th><th>User Earns</th></tr>
     <tr><td>Website visit</td><td>₹2.0</td><td>—</td></tr>
     <tr><td>Captcha / Puzzle game</td><td>₹1.2</td><td>₹0.5</td></tr>
-    <tr><td>Ad dekha</td><td>₹2.5</td><td>₹0.5</td></tr></table>
-    <p class="muted" style="margin-top:10px">Real taka ad network (Google AdSense / sponsor) theke asbe. Ekhane oi income er hisab model hisebe dekhano hoyeche — rates <code>server.js</code> er <code>RATES</code> e change kora jabe.</p>
+    <tr><td>Ad view</td><td>₹2.5</td><td>₹0.5</td></tr></table>
+    <p class="muted" style="margin-top:10px">Real revenue comes from an ad network (such as Google AdSense) or sponsors. The figures shown here are an estimated model only — rates can be adjusted in <code>server.js</code> under <code>RATES</code>.</p>
   </div>
 </section>
 <script src="admin.js"></script>

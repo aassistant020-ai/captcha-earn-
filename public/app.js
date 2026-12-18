@@ -1,9 +1,13 @@
+
 let token = localStorage.getItem('token') || '';
 let currentPhone = localStorage.getItem('phone') || '';
 let captchaId = '', captchaAnswerLocal = '';
 let adReady = false;
+let adTimerRunning = false;
+let appConfig = { adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
+let deferredInstallPrompt = null;
 
-// Owner income er jonno visit track
+// Track visit for owner analytics.
 fetch('/api/track-visit', { method: 'POST' }).catch(() => {});
 
 function scrollToId(id) { document.getElementById(id).scrollIntoView({ behavior: 'smooth' }); }
@@ -13,10 +17,87 @@ function headers() { return { 'Content-Type': 'application/json', Authorization:
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: headers(), ...opts });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Kichu vul holo');
+  if (!r.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
-function needLogin() { if (!token) { msg('captchaMsg', 'Age phone OTP diye login koro ↑', false); scrollToId('loginBox'); return true; } return false; }
+function needLogin() { if (!token) { msg('captchaMsg', 'Please log in with your phone number first ↑', false); scrollToId('loginBox'); return true; } return false; }
+
+// ---------- App config / AdSense ----------
+async function loadConfig() {
+  try {
+    const cfg = await api('/api/config');
+    if (cfg && typeof cfg === 'object') {
+      appConfig = {
+        adsense: {
+          enabled: !!(cfg.adsense && cfg.adsense.enabled),
+          clientId: String((cfg.adsense && cfg.adsense.clientId) || ''),
+          slotId: String((cfg.adsense && cfg.adsense.slotId) || '')
+        },
+        incomeMode: cfg.incomeMode || 'estimated'
+      };
+    }
+  } catch (e) {
+    // Keep defaults if config is unavailable.
+  }
+  renderAdBox();
+}
+
+function renderAdBox() {
+  const box = document.getElementById('adBox');
+  if (!box) return;
+  const ads = appConfig.adsense || {};
+  const enabled = ads.enabled && ads.clientId && ads.slotId;
+
+  box.innerHTML = '';
+
+  if (enabled) {
+    const note = document.createElement('div');
+    note.className = 'ad-inner';
+    note.innerHTML = '<b>Sponsored Ad</b><p>AdSense is connected. Watch the ad for 5 seconds, then claim your reward.</p><small>Advertisement</small>';
+    box.appendChild(note);
+
+    const adWrap = document.createElement('div');
+    adWrap.style.minHeight = '120px';
+    adWrap.style.marginTop = '10px';
+    const ins = document.createElement('ins');
+    ins.className = 'adsbygoogle';
+    ins.style.display = 'block';
+    ins.setAttribute('data-ad-client', ads.clientId);
+    ins.setAttribute('data-ad-slot', ads.slotId);
+    ins.setAttribute('data-ad-format', 'auto');
+    ins.setAttribute('data-full-width-responsive', 'true');
+    adWrap.appendChild(ins);
+    box.appendChild(adWrap);
+
+    const scriptSrc = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ads.clientId);
+    if (!document.querySelector('script[data-adsense-client="' + CSS.escape(ads.clientId) + '"]')) {
+      const s = document.createElement('script');
+      s.async = true;
+      s.src = scriptSrc;
+      s.crossOrigin = 'anonymous';
+      s.setAttribute('data-adsense-client', ads.clientId);
+      document.head.appendChild(s);
+    }
+    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* AdSense may not be ready in local/demo environments */ }
+  } else {
+    const inner = document.createElement('div');
+    inner.className = 'ad-inner';
+    inner.innerHTML = '<b>✨ Demo Ad</b><p>This is a demo ad placeholder. AdSense is not connected yet, so no real ad is being shown. Connect AdSense in your server configuration to display real ads.</p><small>Demo advertisement</small>';
+    box.appendChild(inner);
+  }
+
+  const progressWrap = document.createElement('div');
+  progressWrap.id = 'adProgressWrap';
+  progressWrap.className = 'hidden';
+  progressWrap.innerHTML = '<div id="adProgress"></div>';
+  box.appendChild(progressWrap);
+
+  const timer = document.createElement('div');
+  timer.id = 'adTimer';
+  timer.className = 'muted';
+  timer.textContent = 'Click the button below to start the ad.';
+  box.appendChild(timer);
+}
 
 // ---------- OTP Login ----------
 async function sendOTP() {
@@ -25,8 +106,8 @@ async function sendOTP() {
     const d = await api('/api/auth/send-otp', { method: 'POST', body: JSON.stringify({ phone }) });
     localStorage.setItem('phone', phone); currentPhone = phone;
     document.getElementById('otpStep2').classList.remove('hidden');
-    document.getElementById('demoOtp').textContent = d.demoOtp ? `🧪 Demo OTP: ${d.demoOtp} (live e SMS e asbe)` : '';
-    msg('loginMsg', 'OTP pathano hoyeche! SMS check koro.', true);
+    document.getElementById('demoOtp').textContent = d.demoOtp ? `Demo OTP: ${d.demoOtp} (in production this will be sent via SMS)` : '';
+    msg('loginMsg', 'OTP sent! Please check your SMS.', true);
   } catch (e) { msg('loginMsg', e.message, false); }
 }
 async function verifyOTP() {
@@ -36,7 +117,7 @@ async function verifyOTP() {
   try {
     const d = await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, otp, name }) });
     token = d.token; localStorage.setItem('token', token); localStorage.setItem('phone', phone);
-    msg('loginMsg', '✅ Login hoye geche! Ekhon game khelo.', true);
+    msg('loginMsg', '✅ You are logged in! Start playing to earn rewards.', true);
     await refreshDashboard(); newCaptcha(); shufflePuzzle();
   } catch (e) { msg('loginMsg', e.message, false); }
 }
@@ -49,19 +130,83 @@ async function refreshDashboard() {
     document.getElementById('gamesText').textContent = d.user.games || 0;
     document.getElementById('withdrawText').textContent = '₹' + Number(d.user.balance).toFixed(2);
     document.getElementById('txList').innerHTML = d.transactions.length
-      ? d.transactions.map(t => `<div class="tx-item"><span>${t.detail}<br><small class="muted">${new Date(t.at).toLocaleString('bn-IN')}</small></span><b style="color:#2ee59d">+₹${Number(t.amount).toFixed(2)}</b></div>`).join('')
-      : 'Ekhono kono earning nei. Game khele suru koro!';
+      ? d.transactions.map(t => `<div class="tx-item"><span>${t.detail}<br><small class="muted">${new Date(t.at).toLocaleString('en-IN')}</small></span><b style="color:#2ee59d">+₹${Number(t.amount).toFixed(2)}</b></div>`).join('')
+      : 'No earnings yet. Play a game to get started!';
     document.getElementById('withdrawList').innerHTML = d.withdrawals.length
-      ? d.withdrawals.map(w => `<div class="wd-item"><span>₹${Number(w.amount).toFixed(2)} → ${w.upiId}<br><small class="muted">${new Date(w.at).toLocaleString('bn-IN')}</small></span><span class="status ${w.status}">${w.status}</span></div>`).join('')
-      : 'Ekhono kono withdrawal request dao ni.';
-  } catch (e) { /* token expire hole ignore */ }
+      ? d.withdrawals.map(w => `<div class="wd-item"><span>₹${Number(w.amount).toFixed(2)} → ${w.upiId}<br><small class="muted">${new Date(w.at).toLocaleString('en-IN')}</small></span><span class="status ${w.status}">${w.status}</span></div>`).join('')
+      : 'You have not made any withdrawal requests yet.';
+  } catch (e) { /* ignore expired token / transient errors */ }
   renderHeader();
 }
+
+function isIos() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent);
+}
+function isStandalone() {
+  return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+}
+
+async function handleInstallClick() {
+  const statusEl = document.getElementById('installStatus');
+  const setStatus = (text, ok) => { if (statusEl) { statusEl.textContent = text; statusEl.className = 'msg ' + (ok ? 'ok' : ''); statusEl.style.minHeight = '0'; } };
+
+  if (isStandalone()) { setStatus('The app is already installed.', true); return; }
+  if (deferredInstallPrompt) {
+    deferredInstallPrompt.prompt();
+    try {
+      const choice = await deferredInstallPrompt.userChoice;
+      if (choice && choice.outcome === 'accepted') setStatus('App installed successfully.', true);
+      else setStatus('Install was dismissed. You can try again anytime.', false);
+    } catch (e) {
+      setStatus('Install prompt is not available right now.', false);
+    }
+    deferredInstallPrompt = null;
+    renderHeader();
+    return;
+  }
+  if (isIos()) {
+    setStatus('On iPhone/iPad: tap Share, then "Add to Home Screen" to install.', true);
+    return;
+  }
+  setStatus('Install is not available in this browser right now. Use your browser menu to install/add to home screen if supported.', false);
+}
+
 function renderHeader() {
   const el = document.getElementById('headerAuth');
-  if (token) el.innerHTML = `<b>${currentPhone ? '📱 ' + currentPhone : ''}</b> <button class="btn small" onclick="logout()">Logout</button>`;
-  else el.innerHTML = `<button class="btn primary small" onclick="scrollToId('loginBox')">Login / Sign Up</button>`;
+  if (!el) return;
+  const installed = isStandalone();
+  const showInstall = !installed;
+  const installLabel = deferredInstallPrompt ? 'Install App' : (isIos() ? 'Install App' : 'Install App');
+  const authHtml = token
+    ? `<b>${currentPhone ? '📱 ' + currentPhone : ''}</b> <button class="btn small" onclick="logout()">Logout</button>`
+    : `<button class="btn primary small" onclick="scrollToId('loginBox')">Log In / Sign Up</button>`;
+  const installHtml = showInstall ? `<button id="installBtn" class="btn small" onclick="handleInstallClick()">${installLabel}</button>` : '';
+  const statusHtml = showInstall ? `<span id="installStatus" class="muted" style="font-size:12px"></span>` : '';
+  el.innerHTML = `${installHtml}${authHtml}${statusHtml}`;
 }
+
+function setupInstallPrompt() {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    renderHeader();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    const statusEl = document.getElementById('installStatus');
+    if (statusEl) { statusEl.textContent = 'App installed successfully.'; statusEl.className = 'msg ok'; }
+    renderHeader();
+  });
+}
+
+function registerServiceWorker() {
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => { /* service worker registration failed; app still works online */ });
+    });
+  }
+}
+
 function logout() { token = ''; localStorage.removeItem('token'); location.reload(); }
 
 // ---------- Captcha ----------
@@ -88,10 +233,10 @@ function drawCaptchaDemo(){ drawCaptcha('A7K9P2'); captchaAnswerLocal='A7K9P2'; 
 async function submitCaptcha() {
   if (needLogin()) return;
   const ans = document.getElementById('captchaInput').value.trim();
-  if (!ans) return msg('captchaMsg','Age captcha type koro',false);
+  if (!ans) return msg('captchaMsg','Please type the captcha first.',false);
   try {
     const d = await api('/api/captcha/verify', { method:'POST', body: JSON.stringify({ id: captchaId, answer: ans }) });
-    msg('captchaMsg', '🎉 ' + d.message + ` | Balance: ₹${Number(d.balance).toFixed(2)}`, true);
+    msg('captchaMsg', `🎉 ${d.message} | Balance: ₹${Number(d.balance).toFixed(2)}`, true);
     document.getElementById('captchaInput').value='';
     await refreshDashboard(); newCaptcha();
   } catch(e){ msg('captchaMsg', e.message, false); newCaptcha(); }
@@ -107,7 +252,7 @@ function renderPuzzle() {
   document.getElementById('puzzleMoves').textContent = 'Moves: ' + puzzleMoves;
   puzzleSolved = puzzle.join(',') === '1,2,3,4,5,6,7,8,0';
   document.getElementById('puzzleClaimBtn').disabled = !puzzleSolved;
-  if (puzzleSolved && puzzleMoves>0) msg('puzzleMsg','🎉 Puzzle solve hoye geche! ₹0.5 claim koro',true);
+  if (puzzleSolved && puzzleMoves>0) msg('puzzleMsg','🎉 Puzzle solved! Claim your ₹0.5 reward.',true);
 }
 function shufflePuzzle() {
   puzzle = [1,2,3,4,5,6,7,8,0]; puzzleMoves = 0;
@@ -124,24 +269,25 @@ function moveTile(i){
 async function claimPuzzle(){
   if (needLogin()) return;
   if(!puzzleSolved) return;
-  try{ const d=await api('/api/game/puzzle-complete',{method:'POST',body:'{}'}); msg('puzzleMsg',`🎉 Rs ${d.earned} peye gele! Balance Rs ${Number(d.balance).toFixed(2)}`,true); await refreshDashboard(); shufflePuzzle(); }
+  try{ const d=await api('/api/game/puzzle-complete',{method:'POST',body:'{}'}); msg('puzzleMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true); await refreshDashboard(); shufflePuzzle(); }
   catch(e){ msg('puzzleMsg',e.message,false); }
 }
 
 // ---------- Ad ----------
 function watchAd(){
   if (needLogin()) return;
+  if (adTimerRunning) return;
   const btn=document.getElementById('adBtn'), claim=document.getElementById('adClaimBtn'), wrap=document.getElementById('adProgressWrap'), bar=document.getElementById('adProgress'), timer=document.getElementById('adTimer');
-  btn.disabled=true; claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false;
-  let sec=5; bar.style.width='0%'; timer.textContent=`Ad cholche... ${sec} second`;
+  btn.disabled=true; claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false; adTimerRunning=true;
+  let sec=5; bar.style.width='0%'; timer.textContent=`Ad is playing... ${sec} seconds remaining`;
   const iv=setInterval(()=>{ sec--; bar.style.width=((5-sec)/5*100)+'%';
-    if(sec<=0){ clearInterval(iv); adReady=true; timer.textContent='✅ Ad sesh! Ekhon ₹0.5 claim koro'; claim.classList.remove('hidden'); btn.disabled=false; btn.textContent='▶ Abar Ad Dekho'; }
-    else timer.textContent=`Ad cholche... ${sec} second`;
+    if(sec<=0){ clearInterval(iv); adReady=true; adTimerRunning=false; timer.textContent='✅ Ad finished! You can now claim ₹0.5.'; claim.classList.remove('hidden'); btn.disabled=false; btn.textContent='▶ Watch Ad Again'; }
+    else timer.textContent=`Ad is playing... ${sec} seconds remaining`;
   },1000);
 }
 async function claimAd(){
   if(!adReady) return;
-  try{ const d=await api('/api/ad/complete',{method:'POST',body:'{}'}); msg('adMsg',`🎉 Rs ${d.earned} peye gele! Balance Rs ${Number(d.balance).toFixed(2)}`,true); document.getElementById('adClaimBtn').classList.add('hidden'); adReady=false; await refreshDashboard(); }
+  try{ const d=await api('/api/ad/complete',{method:'POST',body:'{}'}); msg('adMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true); document.getElementById('adClaimBtn').classList.add('hidden'); adReady=false; await refreshDashboard(); }
   catch(e){ msg('adMsg',e.message,false); }
 }
 
@@ -155,5 +301,9 @@ async function requestWithdraw(){
 }
 
 // Init
-renderHeader(); shufflePuzzle();
+setupInstallPrompt();
+registerServiceWorker();
+renderHeader();
+shufflePuzzle();
+loadConfig();
 if (token) { refreshDashboard(); newCaptcha(); } else { drawCaptchaDemo(); }

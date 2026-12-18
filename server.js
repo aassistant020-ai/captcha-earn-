@@ -5,14 +5,28 @@ const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+
+// ---------- Real SMS (MSG91) ----------
+// Demo mode: no keys -> OTP is shown on screen for testing.
+// Live mode: MSG91_AUTHKEY + MSG91_OTP_TEMPLATE_ID set -> OTP is sent by real SMS and verified by MSG91.
+const MSG91_AUTHKEY = process.env.MSG91_AUTHKEY || '';
+const MSG91_TEMPLATE_ID = process.env.MSG91_OTP_TEMPLATE_ID || process.env.MSG91_TEMPLATE_ID || '';
+const SMS_COUNTRY_CODE = process.env.SMS_COUNTRY_CODE || '91';
+const SMS_LIVE = !!(MSG91_AUTHKEY && MSG91_TEMPLATE_ID);
+
+// ---------- Monetisation ----------
+// Real money comes from AdSense/sponsors. The rates below are ONLY an estimate model.
+const ADSENSE_CLIENT_ID = process.env.ADSENSE_CLIENT_ID || '';
+const ADSENSE_SLOT_ID = process.env.ADSENSE_SLOT_ID || '';
+
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
 // Vercel serverless e project folder pora jay na likhte — tai /tmp use kori.
 // Local/Render e normal data/db.json thakbe.
 const DB_FILE = process.env.DB_FILE || (process.env.VERCEL ? '/tmp/captcha-earn-db.json' : path.join(DATA_DIR, 'db.json'));
 
-// ---------- Owner income rates (Rs) ----------
-// Eita owner er income model. Ad network / sponsor theke eirokom dhore neoya hoyeche.
+// ---------- Estimated owner income rates (Rs) ----------
+// These are illustrative only. Actual payout depends on your real AdSense/sponsor revenue.
 const RATES = {
   perVisitOwner: 2.0,      // keu website visit korle owner Rs 2 pabe (sponsor traffic)
   perGameOwner: 1.2,       // captcha/puzzle khelle owner Rs 1.2, user pabe Rs 0.5
@@ -81,6 +95,31 @@ function credit(user, amount, type, detail) {
   db.transactions = db.transactions.slice(0, 2000);
 }
 
+// ---------- MSG91 helpers ----------
+function msg91Url(endpoint, params) {
+  const q = new URLSearchParams(params).toString();
+  return `https://control.msg91.com/api/v5/otp${endpoint}?${q}`;
+}
+async function msg91Send(phone) {
+  const r = await fetch(msg91Url('', {
+    template_id: MSG91_TEMPLATE_ID,
+    mobile: `${SMS_COUNTRY_CODE}${phone}`,
+  }), { method: 'POST', headers: { authkey: MSG91_AUTHKEY, 'Content-Type': 'application/json' } });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok && /success/i.test(String(data.type || '')), data };
+}
+async function msg91Verify(phone, otp) {
+  const r = await fetch(msg91Url('/verify', {
+    otp,
+    mobile: `${SMS_COUNTRY_CODE}${phone}`,
+  }), { headers: { authkey: MSG91_AUTHKEY } });
+  const data = await r.json().catch(() => ({}));
+  return { ok: r.ok && /success/i.test(String(data.type || '')), data };
+}
+function otpConfig() {
+  return { smsLive: SMS_LIVE, adsense: { enabled: !!(ADSENSE_CLIENT_ID && ADSENSE_SLOT_ID), clientId: ADSENSE_CLIENT_ID, slotId: ADSENSE_SLOT_ID }, incomeMode: 'estimated' };
+}
+
 // ---------- API ----------
 async function handleAPI(req, res, url) {
   const body = req.method === 'POST' ? await readBody(req) : {};
@@ -95,18 +134,37 @@ async function handleAPI(req, res, url) {
     return sendJSON(res, 200, { ok: true });
   }
 
-  // OTP send
+  // Public config (PWA / AdSense / income mode)
+  if (p === '/api/config' && req.method === 'GET') return sendJSON(res, 200, { ok: true, ...otpConfig() });
+
+  // OTP send — real SMS via MSG91 when configured, demo code otherwise
   if (p === '/api/auth/send-otp') {
     const phone = String(body.phone || '').replace(/\D/g, '').slice(-10);
-    if (phone.length !== 10) return sendJSON(res, 400, { error: 'Sothik 10 digit phone number dao' });
+    if (phone.length !== 10) return sendJSON(res, 400, { error: 'Enter a valid 10-digit mobile number' });
+
+    const prev = db.otps[phone];
+    if (prev && Date.now() - (prev.requestedAt || 0) < 45 * 1000) {
+      return sendJSON(res, 429, { error: 'Please wait 45 seconds before requesting another OTP' });
+    }
+
+    if (SMS_LIVE) {
+      try {
+        const sent = await msg91Send(phone);
+        if (!sent.ok) return sendJSON(res, 502, { error: 'SMS could not be sent: ' + (sent.data.message || sent.data.description || 'provider error') });
+        db.otps[phone] = { provider: 'msg91', requestedAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 };
+        saveDB();
+        return sendJSON(res, 200, { ok: true, message: 'OTP sent by SMS', smsLive: true });
+      } catch (e) {
+        return sendJSON(res, 502, { error: 'SMS service unavailable: ' + e.message });
+      }
+    }
+
+    // Demo mode (no MSG91 keys)
     const code = String(Math.floor(100000 + Math.random() * 900000));
-    db.otps[phone] = { code, expiresAt: Date.now() + 5 * 60 * 1000 };
+    db.otps[phone] = { code, requestedAt: Date.now(), expiresAt: Date.now() + 5 * 60 * 1000 };
     saveDB();
-    console.log(`[OTP] ${phone} -> ${code}`);
-    // Demo mode: SMS provider na thakle OTP response e dekhano hobe.
-    // Live e MSG91/Twilio key dile ekhane SMS pathabe, demoOtp ar dekhabe na.
-    const live = !!process.env.SMS_PROVIDER;
-    return sendJSON(res, 200, { ok: true, message: 'OTP pathano hoyeche', demoOtp: live ? undefined : code });
+    console.log(`[Demo OTP] ${phone} -> ${code}`);
+    return sendJSON(res, 200, { ok: true, message: 'OTP generated (demo mode)', demoOtp: code, smsLive: false });
   }
 
   // OTP verify / login
@@ -114,8 +172,15 @@ async function handleAPI(req, res, url) {
     const phone = String(body.phone || '').replace(/\D/g, '').slice(-10);
     const otp = String(body.otp || '').trim();
     const rec = db.otps[phone];
-    if (!rec || rec.expiresAt < Date.now()) return sendJSON(res, 400, { error: 'OTP expire hoye geche, abar try koro' });
-    if (rec.code !== otp) return sendJSON(res, 400, { error: 'Vul OTP, abar try koro' });
+    if (!rec || rec.expiresAt < Date.now()) return sendJSON(res, 400, { error: 'OTP expired. Please request a new one' });
+
+    if (rec.provider === 'msg91') {
+      const checked = await msg91Verify(phone, otp);
+      if (!checked.ok) return sendJSON(res, 400, { error: 'Invalid or expired OTP. Please try again' });
+    } else if (rec.code !== otp) {
+      return sendJSON(res, 400, { error: 'Wrong OTP. Please try again' });
+    }
+
     delete db.otps[phone];
     if (!db.users[phone]) db.users[phone] = { phone, name: body.name || '', balance: 0, games: 0, captchas: 0, ads: 0, createdAt: new Date().toISOString() };
     const token = crypto.randomBytes(24).toString('hex');
@@ -127,7 +192,7 @@ async function handleAPI(req, res, url) {
   // My profile
   if (p === '/api/me' && req.method === 'GET') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     const myTx = db.transactions.filter(t => t.phone === user.phone).slice(0, 30);
     const myWd = db.withdrawals.filter(w => w.phone === user.phone).slice(0, 20);
     return sendJSON(res, 200, { ok: true, user, transactions: myTx, withdrawals: myWd, rates: RATES });
@@ -136,7 +201,7 @@ async function handleAPI(req, res, url) {
   // Captcha generate
   if (p === '/api/captcha' && req.method === 'GET') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     let answer = '';
     for (let i = 0; i < 6; i++) answer += chars[Math.floor(Math.random() * chars.length)];
@@ -151,23 +216,23 @@ async function handleAPI(req, res, url) {
   // Captcha typesetting hmm: frontend canvas e answer dekhabe, server miliye dekhbe
   if (p === '/api/captcha/verify') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     const rec = db.captchas[body.id];
-    if (!rec || rec.used) return sendJSON(res, 400, { error: 'Captcha expire, notun nao' });
+    if (!rec || rec.used) return sendJSON(res, 400, { error: 'Captcha expired. Get a new one' });
     rec.used = true;
-    if (String(body.answer || '').toUpperCase().trim() !== rec.answer) { saveDB(); return sendJSON(res, 400, { error: 'Vul captcha, abar try koro' }); }
+    if (String(body.answer || '').toUpperCase().trim() !== rec.answer) { saveDB(); return sendJSON(res, 400, { error: 'Wrong captcha. Try again' }); }
     user.captchas++; user.games++;
     credit(user, RATES.perGameUser, 'captcha', 'Captcha typing complete');
     db.stats.gameIncome = round2(db.stats.gameIncome + RATES.perGameOwner);
     db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perGameOwner);
     saveDB();
-    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance, message: `Ekdom thik! Rs ${RATES.perGameUser} peye gele` });
+    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance, message: `Correct! You earned Rs ${RATES.perGameUser}` });
   }
 
   // Puzzle complete
   if (p === '/api/game/puzzle-complete') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     user.games++;
     credit(user, RATES.perGameUser, 'puzzle', 'Puzzle solve complete');
     db.stats.gameIncome = round2(db.stats.gameIncome + RATES.perGameOwner);
@@ -179,7 +244,7 @@ async function handleAPI(req, res, url) {
   // Ad watch complete
   if (p === '/api/ad/complete') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     user.ads++; user.games++;
     credit(user, RATES.perAdUser, 'ad', 'Ad dekha complete');
     db.stats.adIncome = round2(db.stats.adIncome + RATES.perAdOwner);
@@ -191,45 +256,45 @@ async function handleAPI(req, res, url) {
   // UPI Withdrawal request
   if (p === '/api/withdraw') {
     const user = getUserFromReq(req);
-    if (!user) return sendJSON(res, 401, { error: 'Login koro age' });
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     const upiId = String(body.upiId || '').trim();
     const amount = round2(parseFloat(body.amount));
-    if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId)) return sendJSON(res, 400, { error: 'Sothik UPI ID dao (jemon: naam@okhdfcbank)' });
-    if (!amount || amount < RATES.minWithdraw) return sendJSON(res, 400, { error: `Minimum withdrawal Rs ${RATES.minWithdraw}` });
-    if (amount > user.balance) return sendJSON(res, 400, { error: 'Balance e eto taka nei' });
+    if (!/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(upiId)) return sendJSON(res, 400, { error: 'Enter a valid UPI ID (e.g. name@okhdfcbank)' });
+    if (!amount || amount < RATES.minWithdraw) return sendJSON(res, 400, { error: `Minimum withdrawal is Rs ${RATES.minWithdraw}` });
+    if (amount > user.balance) return sendJSON(res, 400, { error: 'Insufficient balance' });
     user.balance = round2(user.balance - amount);
     const w = { id: crypto.randomBytes(5).toString('hex'), phone: user.phone, upiId, amount, status: 'pending', at: new Date().toISOString() };
     db.withdrawals.unshift(w);
-    notify('💸 New Withdrawal Request!', `Phone: ${user.phone}\nUPI: ${upiId}\nAmount: Rs ${amount}\nSite er Admin Panel e giye approve koro.`);
+    notify('💸 New Withdrawal Request!', `Phone: ${user.phone}\nUPI: ${upiId}\nAmount: Rs ${amount}\nApprove it in the site Admin Panel.`);
     saveDB();
-    return sendJSON(res, 200, { ok: true, withdrawal: w, balance: user.balance, message: 'Withdrawal request pathano hoyeche. Owner approve korle UPI te taka jabe.' });
+    return sendJSON(res, 200, { ok: true, withdrawal: w, balance: user.balance, message: 'Withdrawal request submitted. After the owner approves it, the money is sent to your UPI ID.' });
   }
 
   // ---- Admin ----
   if (p === '/api/admin/telegram-status') {
     if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
     const ok = !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID);
-    return sendJSON(res, 200, { ok, configured: ok, message: ok ? 'Telegram set ache ✅' : 'Telegram token/chat-id set nei — DEPLOY-BN.md er Telegram step dekho' });
+    return sendJSON(res, 200, { ok, configured: ok, message: ok ? 'Telegram is configured ✅' : 'Telegram token/chat-id not set — see DEPLOY-BN.md' });
   }
   if (p === '/api/admin/test-telegram') {
     if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
     const t = process.env.TELEGRAM_BOT_TOKEN, c = process.env.TELEGRAM_CHAT_ID;
-    if (!t || !c) return sendJSON(res, 400, { error: 'Age TELEGRAM_BOT_TOKEN ar TELEGRAM_CHAT_ID env te dao (DEPLOY-BN.md dekho), tarpor abar try koro' });
+    if (!t || !c) return sendJSON(res, 400, { error: 'Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in your environment first (see DEPLOY-BN.md), then retry' });
     try {
       const r = await fetch(`https://api.telegram.org/bot${t}/sendMessage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ chat_id: c, text: '✅ CaptchaEarn test notification! Withdrawal request ele ekhane message asbe.' }),
+        body: JSON.stringify({ chat_id: c, text: '✅ CaptchaEarn test notification! Withdrawal requests will appear here.' }),
       });
       const d = await r.json();
-      if (!d.ok) return sendJSON(res, 400, { error: 'Telegram bollo: ' + (d.description || 'unknown error') + ' — bot ke age nijer chat e ekta message pathao, ar chat-id thik ache kina check koro' });
-      return sendJSON(res, 200, { ok: true, message: 'Telegram e test message geche, phone check koro ✅' });
-    } catch (e) { return sendJSON(res, 500, { error: 'Telegram e connect hote parini: ' + e.message }); }
+      if (!d.ok) return sendJSON(res, 400, { error: 'Telegram said: ' + (d.description || 'unknown error') + ' — send your bot a message first and confirm the chat ID' });
+      return sendJSON(res, 200, { ok: true, message: 'Test message sent to Telegram. Check your phone ✅' });
+    } catch (e) { return sendJSON(res, 500, { error: 'Could not reach Telegram: ' + e.message }); }
   }
   if (p === '/api/admin/stats') {
     if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
     const pending = db.withdrawals.filter(w => w.status === 'pending').length;
     return sendJSON(res, 200, {
-      ok: true, rates: RATES, stats: db.stats,
+      ok: true, rates: RATES, stats: db.stats, ...otpConfig(),
       totalUsers: Object.keys(db.users).length, totalGames: Object.values(db.users).reduce((s,u)=>s+(u.games||0),0),
       pendingWithdrawals: pending,
       users: Object.values(db.users).slice(-50).reverse(),
@@ -241,7 +306,7 @@ async function handleAPI(req, res, url) {
     if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Admin password vul' });
     const id = p.split('/').pop();
     const w = db.withdrawals.find(x => x.id === id);
-    if (!w) return sendJSON(res, 404, { error: 'Request pawa jaini' });
+    if (!w) return sendJSON(res, 404, { error: 'Request not found' });
     if (body.status === 'approved') { w.status = 'approved'; w.decidedAt = new Date().toISOString(); db.stats.paidOut = round2(db.stats.paidOut + w.amount); }
     else if (body.status === 'rejected') {
       w.status = 'rejected'; w.decidedAt = new Date().toISOString();
