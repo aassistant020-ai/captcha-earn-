@@ -1,0 +1,72 @@
+# ₹ CaptchaEarn — Game Khelo, Taka Kamao Website
+
+Professional earning website jekhane visitor ra game khele **per game ₹0.5** pabe.
+
+## Ki ki ache
+
+| Feature | Detail |
+|---|---|
+| 📱 Phone OTP Login | 10-digit number → 6-digit OTP → login |
+| 🔤 Captcha Typing | Sothik type korle **₹0.5** |
+| 🧩 Puzzle Game | 3×3 sliding puzzle solve korle **₹0.5** |
+| 📺 Ad Dekha | 5 sec ad dekhe **₹0.5** |
+| 💰 Wallet | Balance, game count, earning history |
+| 💸 UPI Withdrawal | Min ₹10, UPI ID diye request → owner er kache notification |
+| 🔔 Owner Notification | Admin panel e + Telegram e (token dile) |
+| 👑 Owner Admin Panel | `/admin.html` — visit, income, users, withdrawal approve/reject |
+
+**Owner income model** (`server.js` er `RATES`):
+- Website visit → owner ₹2.0
+- Captcha/Puzzle game → owner ₹1.2, user ₹0.5
+- Ad dekha → owner ₹2.5, user ₹0.5
+
+## Chalao kivabe (nijer phone/computer e)
+
+```bash
+cd captcha-earn
+pnpm start        # ba: node server.js
+```
+Tarpor browser e kholo: `http://localhost:3000`
+
+### Test koro
+1. Homepage e phone number dao → OTP pathao → **demo OTP screen ei dekhabe** (🧪 Demo OTP)
+2. OTP diye login koro
+3. Captcha type koro / puzzle solve koro / ad dekho → balance e ₹0.5 jog hobe
+4. ₹10 hole UPI withdrawal request dao (test er jonno balance kom thakle `data/db.json` te balance bariye test korte paro)
+5. Owner panel: `http://localhost:3000/admin.html` → password `admin123` → income ar withdrawal request dekho, Approve/Reject koro
+
+## Internet e live koro (FREE) + Free Domain
+
+Code ready ache, account chara keu domain kinte parbe na — tai free subdomain diye live koro:
+
+### Option A: Vercel (suggest kori) — free `*.vercel.app` domain mile jabe
+1. [vercel.com](https://vercel.com) e GitHub diye free signup koro
+2. New Project → ei `captcha-earn` folder GitHub e upload kore import koro
+3. Environment Variables e dao: `PORT=3000`, `ADMIN_PASSWORD=<tomar password>`
+4. Deploy → `https://captcha-earn.vercel.app` type er free domain peye jabe
+
+### Option B: Render / Railway — free `*.onrender.com` / `*.railway.app`
+1. [render.com](https://render.com) e signup → New → Web Service → GitHub repo connect
+2. Build: `pnpm install` (dependency nei, lagleo), Start: `node server.js`
+3. Free `.onrender.com` domain peye jabe
+
+> ⚠️ Free hosting e server ghumiye jete pare / data restart e reset hote pare. Bhalo kore launch korte chaile `.in` domain ~₹500/year kine hosting e bosao (porkot domain registrar theke).
+
+## Live korar age ja ja lagbe (sotti kotha)
+
+1. **Real SMS OTP:** Ekhon demo OTP screen e dekhay. Real SMS er jonno MSG91 ba Twilio account + key lagbe (`server.js` e `SMS_PROVIDER` set korle demo OTP bondho hobe, SMS_API bosate hobe).
+2. **UPI payment:** Withdrawal request owner er kache asbe, **owner nije GPay/PhonePe theke taka pathabe** — automatic bank payout korte hole RazorpayX er moto licensed payout service lagbe. Admin panel e Approve = paid hisebe mark kora.
+3. **Real ad income:** Ad box ekhon placeholder. Real income er jonno Google AdSense (approval lage) er ad code ekhane bosate hobe.
+4. **Admin password change koro:** `.env.example` dekhe `ADMIN_PASSWORD` set koro. Default `admin123` public koro na.
+5. **Telegram notification (optional, free):** Telegram e @BotFather theke bot banao → token ar tomar chat id `.env` te dao → withdrawal request ele phone e message asbe.
+
+## Files
+- `server.js` — backend (OTP, wallet, game earning, withdrawal, admin API) — kono dependency nei, sudhu Node.js lagbe
+- `public/index.html` — website
+- `public/app.js` — game logic (captcha, puzzle, ad, withdrawal)
+- `public/admin.html` + `admin.js` — owner dashboard
+- `data/db.json` — database (auto toiri hobe)
+
+## Earning hisab mone rakho
+- User: 20 ta game = ₹10 → withdrawal
+- Beshi user asle beshi income. Fake/bot game khelle balance barbe na — captcha server miliye dekhe.

@@ -1,0 +1,16 @@
+# Render Blueprint — Render dashboard e "New +" -> "Blueprint" -> ei repo select korlei site live hobe.
+# Free plan e site ghumabe (15 min inactive thakle), data restart e reset hote pare — demo er jonno thik ache.
+services:
+  - type: web
+    name: captcha-earn
+    runtime: node
+    plan: free
+    buildCommand: "npm install"
+    startCommand: "node server.js"
+    envVars:
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false

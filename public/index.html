@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CaptchaEarn — Game Khelo, Taka Kamao | Per Game ₹0.5</title>
+<meta name="description" content="Captcha typing, puzzle solve ar ad dekhe per game ₹0.5 kamao. Phone OTP diye login, UPI diye withdrawal.">
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>₹</text></svg>">
+</head>
+<body>
+<header class="nav">
+  <div class="logo">₹ Captcha<span>Earn</span></div>
+  <nav>
+    <a href="#games">Games</a><a href="#how">Kivabe Kamaabe</a><a href="#withdraw">Withdrawal</a>
+    <a href="admin.html" class="admin-link">Owner Login</a>
+  </nav>
+  <div id="headerAuth"></div>
+</header>
+
+<section class="hero">
+  <div class="badge">🔥 Per Game ₹0.5 • UPI Withdrawal • Phone OTP Login</div>
+  <h1>Game Khelo,<br><span>Taka Kamao.</span></h1>
+  <p>Captcha typing koro, puzzle solve koro, ad dekho — prottek game e pabe <b>₹0.5</b>.<br>
+  Taka jomle UPI diye sohoje withdrawal koro. Kono investment lage na.</p>
+  <div class="hero-btns">
+    <button class="btn primary big" onclick="scrollToId('games')">🎮 Ekheoni Khelte Suru Koro</button>
+    <button class="btn ghost big" onclick="scrollToId('how')">Kivabe Kaj Kore?</button>
+  </div>
+  <div class="stats-strip">
+    <div><b>₹0.5</b><small>Per Game</small></div>
+    <div><b>₹10</b><small>Min Withdrawal</small></div>
+    <div><b>UPI</b><small>GPay / PhonePe / Paytm</small></div>
+    <div><b>100%</b><small>Free</small></div>
+  </div>
+</section>
+
+<!-- LOGIN -->
+<section id="loginBox" class="card center-card">
+  <h2>📱 Phone Number diye Login</h2>
+  <p class="muted">Tomar mobile number dao, OTP asbe. OTP diye login korlei game khela suru.</p>
+  <div id="otpStep1">
+    <input id="phoneInput" type="tel" maxlength="10" placeholder="10 digit mobile number (jemon 9876543210)">
+    <button class="btn primary" onclick="sendOTP()">OTP Pathao →</button>
+  </div>
+  <div id="otpStep2" class="hidden">
+    <input id="nameInput" type="text" placeholder="Tomar naam (optional)">
+    <input id="otpInput" type="text" maxlength="6" placeholder="6 digit OTP dao">
+    <button class="btn primary" onclick="verifyOTP()">Login Koro →</button>
+    <p id="demoOtp" class="demo-otp"></p>
+  </div>
+  <p id="loginMsg" class="msg"></p>
+</section>
+
+<!-- DASHBOARD -->
+<section id="dashboard" class="hidden">
+  <div class="wallet">
+    <div><small>Tomar Balance</small><h2 id="balanceText">₹0.00</h2></div>
+    <div><small>Games Khelecho</small><h2 id="gamesText">0</h2></div>
+    <div><small>Withdraw Joggo</small><h2 id="withdrawText">₹0.00</h2></div>
+    <button class="btn primary" onclick="scrollToId('withdraw')">💸 Taka Tolo</button>
+  </div>
+</section>
+
+<!-- GAMES -->
+<section id="games">
+  <h2 class="section-title">🎮 Game Khelo, ₹0.5 Kamao</h2>
+  <p class="center muted">Prottekta game complete korlei tomar balance e ₹0.5 jog hobe.</p>
+  <div class="games-grid">
+
+    <!-- Captcha -->
+    <div class="game-card">
+      <div class="game-icon">🔤</div>
+      <h3>Captcha Typing</h3>
+      <p>Image e lekha gulo hubehu type koro</p>
+      <div class="earn-tag">+ ₹0.5 / game</div>
+      <canvas id="captchaCanvas" width="260" height="80"></canvas>
+      <div class="row">
+        <input id="captchaInput" placeholder="Captchar lekha type koro" autocomplete="off">
+        <button class="btn small" onclick="newCaptcha()" title="Notun captcha">↻</button>
+      </div>
+      <button class="btn primary full" onclick="submitCaptcha()">Submit Koro → ₹0.5</button>
+      <p id="captchaMsg" class="msg"></p>
+    </div>
+
+    <!-- Puzzle -->
+    <div class="game-card">
+      <div class="game-icon">🧩</div>
+      <h3>Puzzle Game</h3>
+      <p>Number gulo sajiye 1 theke 8 porjonto koro (faka box e click koro)</p>
+      <div class="earn-tag">+ ₹0.5 / game</div>
+      <div id="puzzleBoard" class="puzzle"></div>
+      <div class="row">
+        <button class="btn small" onclick="shufflePuzzle()">🔀 Shuffle Koro</button>
+        <span id="puzzleMoves" class="muted">Moves: 0</span>
+      </div>
+      <button id="puzzleClaimBtn" class="btn primary full" disabled onclick="claimPuzzle()">Puzzle Solve! ₹0.5 Claim Koro</button>
+      <p id="puzzleMsg" class="msg"></p>
+    </div>
+
+    <!-- Ad -->
+    <div class="game-card">
+      <div class="game-icon">📺</div>
+      <h3>Ad Dekho & Kamao</h3>
+      <p>5 second ad dekho, taka niye nao</p>
+      <div class="earn-tag">+ ₹0.5 / ad</div>
+      <div id="adBox" class="ad-box">
+        <div class="ad-inner">
+          <b>✨ Special Offer!</b>
+          <p>Tomar brand ekhane dekhabe.<br>Owner ekhane Google AdSense / ad network bosabe — ad dekhale owner er income hobe.</p>
+          <small>Advertisement</small>
+        </div>
+        <div id="adProgressWrap" class="hidden"><div id="adProgress"></div></div>
+        <div id="adTimer" class="muted">Ad suru korte niche button chapo</div>
+      </div>
+      <button id="adBtn" class="btn primary full" onclick="watchAd()">▶ Ad Dekha Suru Koro</button>
+      <button id="adClaimBtn" class="btn success full hidden" onclick="claimAd()">₹0.5 Claim Koro</button>
+      <p id="adMsg" class="msg"></p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section id="how" class="how">
+  <h2 class="section-title">Kivabe Taka Kamaaebe?</h2>
+  <div class="steps">
+    <div class="step"><span>1</span><h3>Login Koro</h3><p>Phone number + OTP diye free account kholo.</p></div>
+    <div class="step"><span>2</span><h3>Game Khelo</h3><p>Captcha, puzzle solve koro ba ad dekho. Per game ₹0.5.</p></div>
+    <div class="step"><span>3</span><h3>Taka Jomao</h3><p>20 ta game = ₹10. Balance wallet e dekhte pabe.</p></div>
+    <div class="step"><span>4</span><h3>UPI te Tolo</h3><p>UPI ID diye withdrawal request dao, taka direct UPI te.</p></div>
+  </div>
+  <div class="earn-table card">
+    <h3>💰 Earning hisab</h3>
+    <table>
+      <tr><th>Game</th><th>Tumi Pabe</th><th>Ki korte hobe</th></tr>
+      <tr><td>🔤 Captcha Typing</td><td>₹0.5</td><td>Sothik captcha type koro</td></tr>
+      <tr><td>🧩 Puzzle Solve</td><td>₹0.5</td><td>1–8 sajiye felo</td></tr>
+      <tr><td>📺 Ad Dekha</td><td>₹0.5</td><td>5 sec ad dekho</td></tr>
+      <tr><td>20 ta game</td><td><b>₹10</b></td><td>Tokhon withdrawal korte parbe</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- WITHDRAW -->
+<section id="withdraw" class="card center-card">
+  <h2>💸 UPI Withdrawal</h2>
+  <p class="muted">Minimum ₹10 hole UPI ID diye taka tolte parbe. Request dile owner er kache notification jabe, owner approve korlei taka tomor UPI te jabe.</p>
+  <div id="withdrawForm">
+    <input id="upiInput" type="text" placeholder="Tomar UPI ID (jemon: naam@okhdfcbank)">
+    <input id="amountInput" type="number" min="10" step="0.5" placeholder="Amount (min ₹10)">
+    <button class="btn primary" onclick="requestWithdraw()">Withdrawal Request Pathao →</button>
+    <p id="withdrawMsg" class="msg"></p>
+  </div>
+  <div id="myWithdrawals"><h3>Tomar Withdrawal History</h3><div id="withdrawList" class="muted">Login korle history dekhabe.</div></div>
+  <div id="myTxWrap"><h3>Recent Earning History</h3><div id="txList" class="muted">—</div></div>
+</section>
+
+<footer>
+  <p><b>₹ CaptchaEarn</b> — Game khelo, taka kamao.</p>
+  <p class="muted">Owner? <a href="admin.html">Admin Panel</a> e giye visitor, income ar withdrawal request dekho. &nbsp;|&nbsp; © 2026</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
