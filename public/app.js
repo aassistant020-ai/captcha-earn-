@@ -22,7 +22,16 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
-function needLogin() { if (!token) { msg('captchaMsg', 'Please log in with your email first ↑', false); scrollToId('loginBox'); return true; } return false; }
+function needLogin() {
+  if (!token) {
+    const box = document.getElementById('loginBox');
+    if (box) box.classList.remove('hidden');
+    msg('captchaMsg', 'Please log in with your email first ↑', false);
+    scrollToId('loginBox');
+    return true;
+  }
+  return false;
+}
 
 // ---------- App config / AdSense ----------
 async function loadConfig() {
@@ -176,8 +185,10 @@ async function sendOTP(isResend) {
   try {
     const d = await api('/api/auth/send-otp', { method: 'POST', body: JSON.stringify({ email }) });
     localStorage.setItem('otpRequestedAt', String(Date.now()));
+    const sentTo = document.getElementById('sentTo');
+    if (sentTo) sentTo.textContent = `Code sent to: ${email} — wrong address? Scroll up and edit, then resend after 45s.`;
     document.getElementById('demoOtp').textContent = d.demoOtp ? `Demo code: ${d.demoOtp} (email is not configured on this server)` : '';
-    msg('loginMsg', d.emailOtp ? '✅ Code sent! Please check your email inbox (and spam folder).' : (isResend ? '✅ New demo code generated.' : '✅ Demo code generated.'), true);
+    msg('loginMsg', d.emailOtp ? `✅ Code sent to ${email}. Check inbox (and spam).` : (isResend ? '✅ New demo code generated.' : '✅ Demo code generated.'), true);
     startResendCooldown();
   } catch (e) {
     if (/wait|45/i.test(e.message)) startResendCooldown(45);
@@ -194,7 +205,11 @@ async function verifyOTP() {
     const d = await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp, name }) });
     token = d.token; localStorage.setItem('token', token); localStorage.setItem('email', email);
     msg('loginMsg', '✅ You are logged in! Start playing to earn rewards.', true);
+    const box = document.getElementById('loginBox');
+    if (box) box.classList.add('hidden');
     await refreshDashboard(); newCaptcha(); shufflePuzzle();
+    location.hash = '#games';
+    setTimeout(() => scrollToId('games'), 100);
   } catch (e) { msg('loginMsg', e.message, false); }
 }
 async function refreshDashboard() {
@@ -383,7 +398,11 @@ renderHeader();
 shufflePuzzle();
 loadConfig();
 loadSponsors();
-if (token) { refreshDashboard(); newCaptcha(); } else {
+if (token) {
+  const box = document.getElementById('loginBox');
+  if (box) box.classList.add('hidden');
+  refreshDashboard(); newCaptcha();
+} else {
   drawCaptchaDemo();
   if (currentEmail) {
     const input = document.getElementById('emailInput');
