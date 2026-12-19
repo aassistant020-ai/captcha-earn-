@@ -6,7 +6,7 @@ Professional earning website jekhane visitor ra game khele **per game ₹0.5** p
 
 | Feature | Detail |
 |---|---|
-| 📱 Phone OTP Login | 10-digit number → 6-digit OTP → login |
+| ✉️ Free Email OTP Login | Email address → 6-digit code by email → login |
 | 🔤 Captcha Typing | Sothik type korle **₹0.5** |
 | 🧩 Puzzle Game | 3×3 sliding puzzle solve korle **₹0.5** |
 | 📺 Ad Dekha | 5 sec ad dekhe **₹0.5** |
@@ -29,8 +29,8 @@ pnpm start        # ba: node server.js
 Tarpor browser e kholo: `http://localhost:3000`
 
 ### Test koro
-1. Homepage e phone number dao → OTP pathao → **demo OTP screen ei dekhabe** (🧪 Demo OTP)
-2. OTP diye login koro
+1. Homepage e email address dao → code pathao → **SMTP configure na thakle demo code screen ei dekhabe**
+2. Code diye login koro
 3. Captcha type koro / puzzle solve koro / ad dekho → balance e ₹0.5 jog hobe
 4. ₹10 hole UPI withdrawal request dao (test er jonno balance kom thakle `data/db.json` te balance bariye test korte paro)
 5. Owner panel: `http://localhost:3000/admin.html` → password `admin123` → income ar withdrawal request dekho, Approve/Reject koro
@@ -54,14 +54,14 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 
 ## Live korar age ja ja lagbe (sotti kotha)
 
-1. **Real SMS OTP:** Ekhon demo OTP screen e dekhay. Real SMS er jonno MSG91 ba Twilio account + key lagbe (`server.js` e `SMS_PROVIDER` set korle demo OTP bondho hobe, SMS_API bosate hobe).
+1. **Email OTP (free):** `.env` e `SMTP_USER` ar `SMTP_PASS` (Gmail App Password) set korlei asol code user-er inbox-e jay. Na hole demo code screen e dekhay. India-te real SMS OTP er jonno DLT registration + per-SMS cost lagbe — tai SMS system remove kora hoyeche. OTP **bypass** kono system-e bosano hoy na (security risk).
 2. **UPI payment:** Withdrawal request owner er kache asbe, **owner nije GPay/PhonePe theke taka pathabe** — automatic bank payout korte hole RazorpayX er moto licensed payout service lagbe. Admin panel e Approve = paid hisebe mark kora.
 3. **Real ad income:** Ad box ekhon placeholder. Real income er jonno Google AdSense (approval lage) er ad code ekhane bosate hobe.
 4. **Admin password change koro:** `.env.example` dekhe `ADMIN_PASSWORD` set koro. Default `admin123` public koro na.
 5. **Telegram notification (optional, free):** Telegram e @BotFather theke bot banao → token ar tomar chat id `.env` te dao → withdrawal request ele phone e message asbe.
 
 ## Files
-- `server.js` — backend (OTP, wallet, game earning, withdrawal, admin API) — kono dependency nei, sudhu Node.js lagbe
+- `server.js` — backend (email OTP, wallet, game earning, withdrawal, admin API) — Node.js + `nodemailer` lagbe
 - `public/index.html` — website
 - `public/app.js` — game logic (captcha, puzzle, ad, withdrawal)
 - `public/admin.html` + `admin.js` — owner dashboard
@@ -71,15 +71,15 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 - User: 20 ta game = ₹10 → withdrawal
 - Beshi user asle beshi income. Fake/bot game khelle balance barbe na — captcha server miliye dekhe.
 
-## 🆕 Notun (2026-12-18): Real SMS, AdSense, Sponsor links, PWA, English UI, Logo
+## 🆕 Notun (2026-12-19): Free Email OTP, AdSense, Sponsor links, PWA, English UI, Logo
 
 - **English UI:** Website ar admin panel ekhon pura English.
 - **Logo:** `public/logo.svg` (AI image tool er credential error hoyechilo, tai vector logo use kora hoyeche).
 - **PWA install system:** `manifest.json` + `sw.js` + header e **Install App** button — website ta phone e app hisabe install hobe.
-- **Real SMS OTP (MSG91):** `.env` e `MSG91_AUTHKEY` ar `MSG91_OTP_TEMPLATE_ID` set korlei demo OTP bondho hoye asol SMS jabe. MSG91 nije OTP generate ar verify kore. 45-second resend cooldown ache.
+- **Free Email OTP:** Phone/SMS system remove kora hoyeche. `.env` e `SMTP_USER` + `SMTP_PASS` set korlei 6-digit code inbox-e jay (5 min valid, 45-second resend cooldown, resend = notun code). Codes HMAC hash hisebe store hoy. SMTP na thakle demo code screen-e dekhay.
 - **Google AdSense:** `.env` e `ADSENSE_CLIENT_ID` ar `ADSENSE_SLOT_ID` set korlei ad box e asol ad bosbe. Na hole demo ad dekhabe.
 - **Sponsor link system:** Admin panel e nijer affiliate/referral link bosate parbo. Visitors site-er **Sponsored Offers** section e dekhe click korle click count track hoy. Komishon sponsor company pay kore — website sudhu link dekhay ar click gono kore.
-- **`/api/config`** endpoint site ke bolle SMS/AdSense connected kina; `/api/sponsors` public sponsor links dey; `/api/sponsor/click` click track kore.
+- **`/api/config`** endpoint site ke bolle email-OTP/AdSense connected kina; `/api/sponsors` public sponsor links dey; `/api/sponsor/click` click track kore.
 - **Admin income numbers ekhon "estimated" hisebe mark kora** — asol taka sudhu AdSense/sponsor theke asbe.
 
 ### ⚠️ Asol earning niye sotti kotha
@@ -89,12 +89,23 @@ Site er ₹0.5 per game, ₹2/visit — eta **estimated model**, kono bank theke
 
 Bina traffic e kono earning hoy na — tai first step holo user ana.
 
-### MSG91 setup (sroke 5 min, KYC lagbe)
-1. [msg91.com](https://msg91.com) e signup → KYC complete koro
-2. DLT entity ID + sender header add koro
-3. OTP section e template banao: `Your login OTP is ##OTP##` (DLT template er sathe match korte hobe) → template ID copy koro
-4. Auth key copy koro → Render/Vercel er Environment Variables e `MSG91_AUTHKEY`, `MSG91_OTP_TEMPLATE_ID` dao → redeploy
-5. Per SMS cost ~₹0.15–0.25 + DLT charge — age balance recharge korte hobe
+### Free Email OTP setup (Gmail, ₹0 khorcha)
+1. Tumar Gmail e jao → uporer-right profile icon → **Manage your Google Account** → **Security**
+2. **2-Step Verification** ON koro (App Password er jonno eta lagbe)
+3. Same Security page e **App passwords** khulo → app: **Mail**, device: **Other (CaptchaEarn)** → **Generate**
+4. 16-digit password copy koro (space thakle remove koro)
+5. Render dashboard → service → **Environment** e dao:
+   - `SMTP_HOST` = `smtp.gmail.com`
+   - `SMTP_PORT` = `465`
+   - `SMTP_USER` = `aassistant020@email.com`
+   - `SMTP_PASS` = oi 16-digit app password
+   - `SMTP_FROM` = same email
+   - `OTP_SECRET` = kichu long random string (example: `captcha-earn-2026-xyz`)
+6. Save koro → automatic redeploy → login page e email diye code chao → inbox-e (ba Spam) jabe ✅
+
+> Gmail "App Password" only works when 2-Step Verification is ON. Normal Gmail password ejane chole na. Code 5 min valid, 45 sec por resend kora jay — resend korle notun code jay, purono code invalid hoy.
+
+> Kono "OTP bypass" bosano hoy na — tahole keu onno user-er email diye login kore tar balance/UPI withdrawal churi korte parbe.
 
 ### AdSense setup
 1. [google.com/adsense](https://google.com/adsense) e account kholo (own domain lagbe)

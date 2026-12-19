@@ -56,11 +56,11 @@ function renderAdmin(d){
   stTotal.textContent=fmt(s.ownerIncome); stPaid.textContent=fmt(s.paidOut);
   notifList.innerHTML = d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('en-IN')}</small></div>`).join('') : 'No notifications yet.';
   wdList.innerHTML = d.withdrawals.length ? d.withdrawals.map(w=>`
-    <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">📱 ${w.phone} • ${new Date(w.at).toLocaleString('en-IN')} • ID: ${w.id}</small></span>
+    <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">✉️ ${w.email || w.phone || 'unknown'} • ${new Date(w.at).toLocaleString('en-IN')} • ID: ${w.id}</small></span>
     <span><span class="status ${w.status}">${w.status}</span>
     ${w.status==='pending'?`<button class="btn small" style="background:#16c784;color:#04150c" onclick="decide('${w.id}','approved')">✅ Approve (Mark Paid)</button> <button class="btn small" style="background:#ff6b6b" onclick="decide('${w.id}','rejected')">❌ Reject</button>`:''}
     </span></div>`).join('') : '<p class="muted">No withdrawal requests yet.</p>';
-  userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>📱 ${u.phone} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
+  userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>✉️ ${u.email || u.phone || 'unknown'} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
   stSponsorClicks.textContent = (d.stats && d.stats.sponsorClicks) || 0;
   stSponsorIncome.textContent = fmt(d.sponsorEstimate || 0);
   renderSponsorAdmin(d.sponsors || []);

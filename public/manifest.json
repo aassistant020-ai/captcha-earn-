@@ -1,7 +1,7 @@
 {
   "name": "CaptchaEarn — Play Games & Earn",
   "short_name": "CaptchaEarn",
-  "description": "Play captcha, puzzle, and ad games to earn rewards. Log in with phone OTP and request UPI withdrawals.",
+  "description": "Play captcha, puzzle, and ad games to earn rewards. Log in with a free email OTP and request UPI withdrawals.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

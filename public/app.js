@@ -1,6 +1,7 @@
 
 let token = localStorage.getItem('token') || '';
-let currentPhone = localStorage.getItem('phone') || '';
+let currentEmail = localStorage.getItem('email') || '';
+let resendTimer = null;
 let captchaId = '', captchaAnswerLocal = '';
 let adReady = false;
 let adTimerRunning = false;
@@ -21,7 +22,7 @@ async function api(path, opts = {}) {
   if (!r.ok) throw new Error(data.error || 'Something went wrong');
   return data;
 }
-function needLogin() { if (!token) { msg('captchaMsg', 'Please log in with your phone number first ↑', false); scrollToId('loginBox'); return true; } return false; }
+function needLogin() { if (!token) { msg('captchaMsg', 'Please log in with your email first ↑', false); scrollToId('loginBox'); return true; } return false; }
 
 // ---------- App config / AdSense ----------
 async function loadConfig() {
@@ -143,24 +144,44 @@ async function openSponsor(id) {
   window.open(url, '_blank', 'noopener');
 }
 
-// ---------- OTP Login ----------
-async function sendOTP() {
-  const phone = document.getElementById('phoneInput').value.trim();
+// ---------- Email OTP Login ----------
+function startResendCooldown() {
+  const btn = document.getElementById('resendBtn');
+  if (!btn) return;
+  let left = 45;
+  btn.disabled = true;
+  btn.textContent = `Resend code in ${left}s`;
+  if (resendTimer) clearInterval(resendTimer);
+  resendTimer = setInterval(() => {
+    left--;
+    if (left <= 0) {
+      clearInterval(resendTimer); resendTimer = null;
+      btn.disabled = false; btn.textContent = 'Resend code';
+    } else {
+      btn.textContent = `Resend code in ${left}s`;
+    }
+  }, 1000);
+}
+async function sendOTP(isResend) {
+  const email = currentEmail || document.getElementById('emailInput').value.trim();
+  if (!email) { msg('loginMsg', 'Please enter your email address', false); return; }
   try {
-    const d = await api('/api/auth/send-otp', { method: 'POST', body: JSON.stringify({ phone }) });
-    localStorage.setItem('phone', phone); currentPhone = phone;
+    const d = await api('/api/auth/send-otp', { method: 'POST', body: JSON.stringify({ email }) });
+    currentEmail = email; localStorage.setItem('email', email);
     document.getElementById('otpStep2').classList.remove('hidden');
-    document.getElementById('demoOtp').textContent = d.demoOtp ? `Demo OTP: ${d.demoOtp} (in production this will be sent via SMS)` : '';
-    msg('loginMsg', 'OTP sent! Please check your SMS.', true);
+    document.getElementById('demoOtp').textContent = d.demoOtp ? `Demo code: ${d.demoOtp} (email is not configured on this server)` : '';
+    msg('loginMsg', d.emailOtp ? '✅ Code sent! Please check your email inbox (and spam folder).' : (isResend ? '✅ New demo code generated.' : '✅ Demo code generated.'), true);
+    startResendCooldown();
   } catch (e) { msg('loginMsg', e.message, false); }
 }
+function resendOTP() { sendOTP(true); }
 async function verifyOTP() {
-  const phone = currentPhone || document.getElementById('phoneInput').value.trim();
+  const email = currentEmail || document.getElementById('emailInput').value.trim();
   const otp = document.getElementById('otpInput').value.trim();
   const name = document.getElementById('nameInput').value.trim();
   try {
-    const d = await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ phone, otp, name }) });
-    token = d.token; localStorage.setItem('token', token); localStorage.setItem('phone', phone);
+    const d = await api('/api/auth/verify-otp', { method: 'POST', body: JSON.stringify({ email, otp, name }) });
+    token = d.token; localStorage.setItem('token', token); localStorage.setItem('email', email);
     msg('loginMsg', '✅ You are logged in! Start playing to earn rewards.', true);
     await refreshDashboard(); newCaptcha(); shufflePuzzle();
   } catch (e) { msg('loginMsg', e.message, false); }
@@ -222,7 +243,7 @@ function renderHeader() {
   const showInstall = !installed;
   const installLabel = deferredInstallPrompt ? 'Install App' : (isIos() ? 'Install App' : 'Install App');
   const authHtml = token
-    ? `<b>${currentPhone ? '📱 ' + currentPhone : ''}</b> <button class="btn small" onclick="logout()">Logout</button>`
+    ? `<b>${currentEmail ? '✉️ ' + currentEmail : ''}</b> <button class="btn small" onclick="logout()">Logout</button>`
     : `<button class="btn primary small" onclick="scrollToId('loginBox')">Log In / Sign Up</button>`;
   const installHtml = showInstall ? `<button id="installBtn" class="btn small" onclick="handleInstallClick()">${installLabel}</button>` : '';
   const statusHtml = showInstall ? `<span id="installStatus" class="muted" style="font-size:12px"></span>` : '';
@@ -251,7 +272,7 @@ function registerServiceWorker() {
   }
 }
 
-function logout() { token = ''; localStorage.removeItem('token'); location.reload(); }
+function logout() { token = ''; currentEmail = ''; localStorage.removeItem('token'); localStorage.removeItem('email'); location.reload(); }
 
 // ---------- Captcha ----------
 async function newCaptcha() {
