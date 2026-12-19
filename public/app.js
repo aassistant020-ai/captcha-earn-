@@ -145,13 +145,17 @@ async function openSponsor(id) {
 }
 
 // ---------- Email OTP Login ----------
-function startResendCooldown() {
+function startResendCooldown(serverSeconds) {
   const btn = document.getElementById('resendBtn');
   if (!btn) return;
-  let left = 45;
+  if (resendTimer) { clearInterval(resendTimer); resendTimer = null; }
+  const requestedAt = Number(localStorage.getItem('otpRequestedAt') || 0);
+  let left = typeof serverSeconds === 'number'
+    ? serverSeconds
+    : Math.max(0, 45 - Math.floor((Date.now() - requestedAt) / 1000));
+  if (left <= 0) { btn.disabled = false; btn.textContent = 'Resend code'; return; }
   btn.disabled = true;
   btn.textContent = `Resend code in ${left}s`;
-  if (resendTimer) clearInterval(resendTimer);
   resendTimer = setInterval(() => {
     left--;
     if (left <= 0) {
@@ -163,20 +167,27 @@ function startResendCooldown() {
   }, 1000);
 }
 async function sendOTP(isResend) {
-  const email = currentEmail || document.getElementById('emailInput').value.trim();
+  const typed = document.getElementById('emailInput').value.trim();
+  const email = typed || currentEmail;
   if (!email) { msg('loginMsg', 'Please enter your email address', false); return; }
+  currentEmail = email; localStorage.setItem('email', email);
+  document.getElementById('otpStep2').classList.remove('hidden');
+  document.getElementById('demoOtp').textContent = '';
   try {
     const d = await api('/api/auth/send-otp', { method: 'POST', body: JSON.stringify({ email }) });
-    currentEmail = email; localStorage.setItem('email', email);
-    document.getElementById('otpStep2').classList.remove('hidden');
+    localStorage.setItem('otpRequestedAt', String(Date.now()));
     document.getElementById('demoOtp').textContent = d.demoOtp ? `Demo code: ${d.demoOtp} (email is not configured on this server)` : '';
     msg('loginMsg', d.emailOtp ? '✅ Code sent! Please check your email inbox (and spam folder).' : (isResend ? '✅ New demo code generated.' : '✅ Demo code generated.'), true);
     startResendCooldown();
-  } catch (e) { msg('loginMsg', e.message, false); }
+  } catch (e) {
+    if (/wait|45/i.test(e.message)) startResendCooldown(45);
+    msg('loginMsg', e.message, false);
+  }
 }
 function resendOTP() { sendOTP(true); }
 async function verifyOTP() {
-  const email = currentEmail || document.getElementById('emailInput').value.trim();
+  const typed = document.getElementById('emailInput').value.trim();
+  const email = typed || currentEmail;
   const otp = document.getElementById('otpInput').value.trim();
   const name = document.getElementById('nameInput').value.trim();
   try {
@@ -372,4 +383,12 @@ renderHeader();
 shufflePuzzle();
 loadConfig();
 loadSponsors();
-if (token) { refreshDashboard(); newCaptcha(); } else { drawCaptchaDemo(); }
+if (token) { refreshDashboard(); newCaptcha(); } else {
+  drawCaptchaDemo();
+  if (currentEmail) {
+    const input = document.getElementById('emailInput');
+    if (input) input.value = currentEmail;
+    document.getElementById('otpStep2').classList.remove('hidden');
+    startResendCooldown();
+  }
+}
