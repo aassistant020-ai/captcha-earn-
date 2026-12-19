@@ -177,7 +177,7 @@ async function sendOtpMail(email, code) {
         headers: { 'Content-Type': 'application/json', 'api-key': BREVO_API_KEY },
         body: JSON.stringify({
           sender: { name: BREVO_SENDER_NAME, email: BREVO_SENDER_EMAIL },
-          to: [{ email, name: '' }],
+          to: [{ email, name: String(email).split('@')[0] || 'User' }],
           subject: OTP_MAIL_SUBJECT,
           textContent: otpMailText(code),
           htmlContent: otpMailHtml(code),
