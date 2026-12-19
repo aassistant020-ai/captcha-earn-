@@ -85,7 +85,7 @@ Withdrawal request ele tomar phone e Telegram message asbe.
 `*.vercel.app` subdomaine pore `.in` domain (~₹500/year, Porket/Hostinger theke) kine Vercel → Settings → Domains e bosale `tomarsite.in` hoye jabe. Eta optional.
 
 ## ❓ Problem hole
-- **Login code asche na?** SMTP set na thakle demo code screen ei dekhay. Real email er jonno Gmail App Password lagbe (free) — niche section 3 dekho. Spam folder-o check koro.
+- **Login code asche na?** Render Free-e SMTP port block thake. Brevo API key set korte hobe — niche section 3 dekho. Spam folder-o check koro.
 - **Balance reset hoye gelo?** Free hosting er data reset hoy — eta normal, demo te hobe.
 - **Site khulche na?** Hosting er dashboard e Logs dekho; `node server.js` local e chole kina age check koro.
 
@@ -100,28 +100,27 @@ Homepage ar admin panel — sob English. Logo `public/logo.svg` (AI image tool c
 Live site kholo → header e **Install App** button chapo → Chrome/Edge e "Add to Home screen" popup asbe → Install koro. Phone e app er moto khulbe ( address bar thakbe na). iOS hole: Safari → Share → Add to Home Screen.
 
 ### 3) Free Email OTP (SMS/DLT fee cancel kore eta-i bosano hoyeche)
-Tumi dekhecho DLT-te taka lagche — tai **phone OTP system remove** kore **email OTP** bosano hoyeche. Khorcha **₹0**, secure, ar asol delivery hoy.
+Tumi dekhecho DLT-te taka lagche — tai **phone OTP system remove** kore **email OTP** bosano hoyeche. Khorcha **₹0**, secure.
 
-**Gmail setup (ekbar-i korte hobe):**
-1. Tumar Gmail `aassistant020@email.com` e jao → uporer-right profile icon → **Manage your Google Account** → **Security**
-2. **2-Step Verification** ON koro. (App Password er jonno eta compulsory.)
-3. Security page-ei **App passwords** khulo → app: **Mail** → device: **Other (CaptchaEarn)** → **Generate**
-4. 16-character password copy koro (madhye space thakle badhe dilo chole)
-5. Render dashboard → `captcha-earn` service → **Environment** tab-e ei gulo add koro:
-   - `SMTP_HOST` = `smtp.gmail.com`
-   - `SMTP_PORT` = `465`
-   - `SMTP_USER` = `aassistant020@email.com`
-   - `SMTP_PASS` = oi 16-digit app password
-   - `SMTP_FROM` = `aassistant020@email.com`
-   - `OTP_SECRET` = kichu lamba random string (jemon `captcha-earn-2026-secure`)
-6. **Save Changes** chapo → Render automatic redeploy korbe (2–5 min)
-7. Site kholo → email diye **Send Code** chapo → tumar Gmail inbox-e (na pelle Spam) 6-digit code jabe → diye login koro ✅
+**⚠️ Gmail SMTP here chole na:** Render Free plan outbound SMTP ports `25/465/587` block kore. Tai Gmail App Password banaley-o code asbe na (request hang hoy). Ami tai **Brevo HTTPS API**-te bodle felchi.
 
-**Niyom:** code 5 minute valid. **Resend** 45 second por active hoy, ar resend korle **notun code** jay — purono code Ara kaje chole na. Code server-e hash kore rakha hoy (plain text-e na).
+**Brevo setup (ekbar-i korte hobe, free):**
+1. [brevo.com](https://www.brevo.com/) → **Sign Up** (free) → email verify koro
+2. Dashboard → **Senders** → **Add a sender** → `aassistant020@email.com` bosao → verification email-e click koro
+3. Profile icon → **SMTP & API** → **API Keys** → **Generate a new API key** → copy koro
+4. Render dashboard → `captcha-earn` → **Environment** tab-e ei gulo add koro:
+   - `BREVO_API_KEY` = oi API key
+   - `BREVO_SENDER_EMAIL` = `aassistant020@email.com`
+   - `BREVO_SENDER_NAME` = `CaptchaEarn`
+   - `OTP_SECRET` = kichu lamba random string
+5. **Save Changes** → Render redeply (2–5 min)
+6. Site kholo → email diye **Send Code** → Gmail inbox (ba Spam) → 6-digit code diye login ✅
 
-> ⚠️ Kono **OTP bypass** bosano hoy na. Tahole keu jekono email diye login kore onno user-er wallet ar UPI withdrawal churi korte parbe. Eta secure na.
+**Niyom:** code 5 minute valid. **Resend** 45 sec por active hoy, resend = notun code, purono code invalid. Brevo free limit **300 email/day**. Code server-e hash kore rakha hoy.
 
-> Firebase Phone Auth-o ekhon free na — Blaze plan + prati India SMS-e ~$0.07 (prati din 10 ta free). Tai email-i best free rasta.
+> ⚠️ Kono **OTP bypass** nei — tahole keu onno user-er wallet churi korte parbe.
+
+> Firebase Phone Auth-o free na — Blaze + ~$0.07/SMS. Tai email-i best free rasta.
 
 ### 4) Google AdSense (asol ad income) — account nei hole age banao
 1. [google.com/adsense](https://google.com/adsense) e Google account diye signup koro
@@ -157,7 +156,7 @@ Tumi bolechile domain kinbe na — tai eta-i asol rasta. Step:
 |---|---|
 | `ADMIN_PASSWORD` | notun password |
 | `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` | Telegram setup (age hoye geche) |
-| `SMTP_HOST` / `SMTP_PORT` / `SMTP_USER` / `SMTP_PASS` / `SMTP_FROM` | free email OTP (Gmail App Password) |
+| `BREVO_API_KEY` / `BREVO_SENDER_EMAIL` / `BREVO_SENDER_NAME` | free email OTP (Brevo HTTPS API — Render Free-e chole) |
 | `OTP_SECRET` | code hash korar secret (long random string) |
 | `ADSENSE_CLIENT_ID` / `ADSENSE_SLOT_ID` | real ads |
 

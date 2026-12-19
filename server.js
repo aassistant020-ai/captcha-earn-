@@ -8,14 +8,19 @@ const PORT = process.env.PORT || 3000;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
 
 // ---------- Email OTP (free + secure) ----------
-// Demo mode: no SMTP credentials -> OTP is shown on screen for local testing.
-// Live mode: SMTP_USER + SMTP_PASS set -> OTP is delivered to the user's inbox.
+// Demo mode: no provider configured -> OTP is shown on screen for local testing.
+// Live mode (recommended on Render Free): BREVO_API_KEY -> HTTPS email API, no SMTP port needed.
+// Fallback (local / paid hosting): SMTP_USER + SMTP_PASS.
+// NOTE: Render Free blocks outbound SMTP ports 25/465/587, so Gmail SMTP cannot work there.
+const BREVO_API_KEY = process.env.BREVO_API_KEY || '';
+const BREVO_SENDER_EMAIL = process.env.BREVO_SENDER_EMAIL || process.env.SMTP_FROM || process.env.SMTP_USER || '';
+const BREVO_SENDER_NAME = process.env.BREVO_SENDER_NAME || 'CaptchaEarn';
 const SMTP_HOST = process.env.SMTP_HOST || 'smtp.gmail.com';
 const SMTP_PORT = Number(process.env.SMTP_PORT || 465);
 const SMTP_USER = process.env.SMTP_USER || '';
 const SMTP_PASS = process.env.SMTP_PASS || '';
 const SMTP_FROM = process.env.SMTP_FROM || SMTP_USER;
-const EMAIL_LIVE = !!(SMTP_USER && SMTP_PASS);
+const EMAIL_LIVE = !!(BREVO_API_KEY || (SMTP_USER && SMTP_PASS));
 // Codes are stored as HMAC hashes, never as plain text.
 const OTP_SECRET = process.env.OTP_SECRET || process.env.ADMIN_PASSWORD || 'captcha-earn-otp-secret';
 
@@ -148,24 +153,58 @@ function hashEqual(a, b) {
   const y = Buffer.from(String(b || ''));
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 }
+const OTP_MAIL_SUBJECT = 'Your CaptchaEarn login code';
+function otpMailHtml(code) {
+  return `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px">
+    <h2 style="color:#6c5cff">CaptchaEarn login code</h2>
+    <p>Your one-time password is:</p>
+    <div style="font-size:32px;font-weight:800;letter-spacing:6px;padding:14px;background:#f2f0ff;border-radius:12px">${code}</div>
+    <p style="color:#666">This code is valid for 5 minutes. If you did not request it, ignore this email.</p>
+  </div>`;
+}
+function otpMailText(code) {
+  return `Your login OTP is ${code}. It is valid for 5 minutes.\n\nIf you did not request this, you can ignore this email.`;
+}
 async function sendOtpMail(email, code) {
+  // Preferred: Brevo REST API over HTTPS (works on Render Free).
+  if (BREVO_API_KEY) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 20000);
+    try {
+      const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        signal: ctrl.signal,
+        headers: { 'Content-Type': 'application/json', 'api-key': BREVO_API_KEY },
+        body: JSON.stringify({
+          sender: { name: BREVO_SENDER_NAME, email: BREVO_SENDER_EMAIL },
+          to: [{ email, name: '' }],
+          subject: OTP_MAIL_SUBJECT,
+          textContent: otpMailText(code),
+          htmlContent: otpMailHtml(code),
+        }),
+      });
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(data.message || `Brevo returned ${r.status}`);
+      return;
+    } finally { clearTimeout(timer); }
+  }
+
+  // Fallback: SMTP (local or paid hosting only; blocked on Render Free).
   const transport = nodemailer.createTransport({
     host: SMTP_HOST,
     port: SMTP_PORT,
     secure: SMTP_PORT === 465,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
+    socketTimeout: 15000,
   });
   await transport.sendMail({
     from: SMTP_FROM,
     to: email,
-    subject: 'Your CaptchaEarn login code',
-    text: `Your login OTP is ${code}. It is valid for 5 minutes.\n\nIf you did not request this, you can ignore this email.`,
-    html: `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px">
-      <h2 style="color:#6c5cff">CaptchaEarn login code</h2>
-      <p>Your one-time password is:</p>
-      <div style="font-size:32px;font-weight:800;letter-spacing:6px;padding:14px;background:#f2f0ff;border-radius:12px">${code}</div>
-      <p style="color:#666">This code is valid for 5 minutes. If you did not request it, ignore this email.</p>
-    </div>`,
+    subject: OTP_MAIL_SUBJECT,
+    text: otpMailText(code),
+    html: otpMailHtml(code),
   });
 }
 function otpConfig() {
@@ -247,7 +286,7 @@ async function handleAPI(req, res, url) {
       try {
         await sendOtpMail(email, code);
       } catch (e) {
-        return sendJSON(res, 502, { error: 'Could not send the email. Check SMTP_USER / SMTP_PASS and the app password: ' + e.message });
+        return sendJSON(res, 502, { error: 'Could not send the email. Check BREVO_API_KEY / sender, or SMTP settings: ' + e.message });
       }
       db.otps[email] = rec;
       saveDB();

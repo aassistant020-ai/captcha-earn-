@@ -10,6 +10,12 @@ services:
     envVars:
       - key: ADMIN_PASSWORD
         sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT

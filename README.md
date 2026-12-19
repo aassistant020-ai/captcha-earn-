@@ -54,7 +54,7 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 
 ## Live korar age ja ja lagbe (sotti kotha)
 
-1. **Email OTP (free):** `.env` e `SMTP_USER` ar `SMTP_PASS` (Gmail App Password) set korlei asol code user-er inbox-e jay. Na hole demo code screen e dekhay. India-te real SMS OTP er jonno DLT registration + per-SMS cost lagbe — tai SMS system remove kora hoyeche. OTP **bypass** kono system-e bosano hoy na (security risk).
+1. **Email OTP (free):** Render Free-e SMTP port block thake, tai `.env` e `BREVO_API_KEY` + `BREVO_SENDER_EMAIL` set kore Brevo HTTPS API diye code pathano hoy. Na hole demo code screen e dekhay. India-te real SMS OTP er jonno DLT registration + per-SMS cost lagbe — tai SMS system remove kora hoyeche. OTP **bypass** kono system-e bosano hoy na (security risk).
 2. **UPI payment:** Withdrawal request owner er kache asbe, **owner nije GPay/PhonePe theke taka pathabe** — automatic bank payout korte hole RazorpayX er moto licensed payout service lagbe. Admin panel e Approve = paid hisebe mark kora.
 3. **Real ad income:** Ad box ekhon placeholder. Real income er jonno Google AdSense (approval lage) er ad code ekhane bosate hobe.
 4. **Admin password change koro:** `.env.example` dekhe `ADMIN_PASSWORD` set koro. Default `admin123` public koro na.
@@ -76,7 +76,7 @@ Code ready ache, account chara keu domain kinte parbe na — tai free subdomain 
 - **English UI:** Website ar admin panel ekhon pura English.
 - **Logo:** `public/logo.svg` (AI image tool er credential error hoyechilo, tai vector logo use kora hoyeche).
 - **PWA install system:** `manifest.json` + `sw.js` + header e **Install App** button — website ta phone e app hisabe install hobe.
-- **Free Email OTP:** Phone/SMS system remove kora hoyeche. `.env` e `SMTP_USER` + `SMTP_PASS` set korlei 6-digit code inbox-e jay (5 min valid, 45-second resend cooldown, resend = notun code). Codes HMAC hash hisebe store hoy. SMTP na thakle demo code screen-e dekhay.
+- **Free Email OTP:** Phone/SMS system remove kora hoyeche. Brevo HTTPS API (`BREVO_API_KEY`) diye 6-digit code inbox-e jay (5 min valid, 45-second resend cooldown, resend = notun code). Codes HMAC hash hisebe store hoy. API key na thakle demo code screen-e dekhay. Gmail SMTP Render Free-e chole na (port 465/587 block).
 - **Google AdSense:** `.env` e `ADSENSE_CLIENT_ID` ar `ADSENSE_SLOT_ID` set korlei ad box e asol ad bosbe. Na hole demo ad dekhabe.
 - **Sponsor link system:** Admin panel e nijer affiliate/referral link bosate parbo. Visitors site-er **Sponsored Offers** section e dekhe click korle click count track hoy. Komishon sponsor company pay kore — website sudhu link dekhay ar click gono kore.
 - **`/api/config`** endpoint site ke bolle email-OTP/AdSense connected kina; `/api/sponsors` public sponsor links dey; `/api/sponsor/click` click track kore.
@@ -89,21 +89,20 @@ Site er ₹0.5 per game, ₹2/visit — eta **estimated model**, kono bank theke
 
 Bina traffic e kono earning hoy na — tai first step holo user ana.
 
-### Free Email OTP setup (Gmail, ₹0 khorcha)
-1. Tumar Gmail e jao → uporer-right profile icon → **Manage your Google Account** → **Security**
-2. **2-Step Verification** ON koro (App Password er jonno eta lagbe)
-3. Same Security page e **App passwords** khulo → app: **Mail**, device: **Other (CaptchaEarn)** → **Generate**
-4. 16-digit password copy koro (space thakle remove koro)
-5. Render dashboard → service → **Environment** e dao:
-   - `SMTP_HOST` = `smtp.gmail.com`
-   - `SMTP_PORT` = `465`
-   - `SMTP_USER` = `aassistant020@email.com`
-   - `SMTP_PASS` = oi 16-digit app password
-   - `SMTP_FROM` = same email
-   - `OTP_SECRET` = kichu long random string (example: `captcha-earn-2026-xyz`)
-6. Save koro → automatic redeploy → login page e email diye code chao → inbox-e (ba Spam) jabe ✅
+### Free Email OTP setup (Brevo HTTPS API, ₹0 khorcha)
+> Render **Free** plan outbound SMTP ports `25/465/587` block kore — tai Gmail SMTP here chole na. Brevo API HTTPS (443) diye chole.
 
-> Gmail "App Password" only works when 2-Step Verification is ON. Normal Gmail password ejane chole na. Code 5 min valid, 45 sec por resend kora jay — resend korle notun code jay, purono code invalid hoy.
+1. [brevo.com](https://www.brevo.com/) e free signup koro → email verify koro
+2. Dashboard → **Senders** → **Add a sender** → tumar Gmail `aassistant020@email.com` bosao → verification link-e click koro
+3. Dashboard → uporer-right profile → **SMTP & API** → **API Keys** → **Generate a new API key** → copy koro
+4. Render → service → **Environment** e dao:
+   - `BREVO_API_KEY` = oi API key
+   - `BREVO_SENDER_EMAIL` = `aassistant020@email.com`
+   - `BREVO_SENDER_NAME` = `CaptchaEarn`
+   - `OTP_SECRET` = kichu long random string
+5. Save koro → automatic redeploy → login page e email diye code chao → inbox-e (ba Spam) jabe ✅
+
+> Free limit: 300 emails/day — choto site-er jonno onek. Code 5 min valid, 45 sec por resend kora jay — resend korle notun code jay, purono code invalid hoy. Purer SMTP variables thakle-o Brevo key-i age use hoy.
 
 > Kono "OTP bypass" bosano hoy na — tahole keu onno user-er email diye login kore tar balance/UPI withdrawal churi korte parbe.
 
