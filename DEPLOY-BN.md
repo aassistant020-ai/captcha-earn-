@@ -122,7 +122,13 @@ Tumi dekhecho DLT-te taka lagche — tai **phone OTP system remove** kore **emai
 
 > Firebase Phone Auth-o free na — Blaze + ~$0.07/SMS. Tai email-i best free rasta.
 
-### 4) Google AdSense (asol ad income) — account nei hole age banao
+### 4) Real ad network (free domain-e chole — now recommended)
+1. Adsterra/PropellerAds-e publisher signup → website `https://captcha-earn-c9ye.onrender.com/` add koro → approval wait koro
+2. Banner/Native zone banao → network je **ad code** dey pura ta copy koro
+3. Render → **Environment** → `AD_NETWORK_CODE` → snippet paste → Save + redeploy
+4. Watch Ad box-e asol ad asbe; visitor impression/click-e network tumake taka dey. "₹0.5 per game" sudhu site-er estimated number.
+
+### 4b) Google AdSense (asol ad income) — account nei hole age banao
 1. [google.com/adsense](https://google.com/adsense) e Google account diye signup koro
 2. Site URL diye application dao. **Samoy lage (din/mas)**, approval guaranteed na.
 3. ⚠️ Free `*.onrender.com` / `*.vercel.app` domain diye approval milbe na — nijer domain (`tomarsite.in`, ~₹500/year) lagbe. Domain kine Render e Custom Domain e bosao.

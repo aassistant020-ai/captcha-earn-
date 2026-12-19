@@ -5,7 +5,7 @@ let resendTimer = null;
 let captchaId = '', captchaAnswerLocal = '';
 let adReady = false;
 let adTimerRunning = false;
-let appConfig = { adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
+let appConfig = { adNetwork: false, adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
 let deferredInstallPrompt = null;
 let sponsorLinks = [];
 
@@ -39,6 +39,7 @@ async function loadConfig() {
     const cfg = await api('/api/config');
     if (cfg && typeof cfg === 'object') {
       appConfig = {
+        adNetwork: !!cfg.adNetwork,
         adsense: {
           enabled: !!(cfg.adsense && cfg.adsense.enabled),
           clientId: String((cfg.adsense && cfg.adsense.clientId) || ''),
@@ -54,60 +55,41 @@ async function loadConfig() {
 }
 
 function renderAdBox() {
-  const box = document.getElementById('adBox');
-  if (!box) return;
+  // Never clear #adBox: the server may have injected a real ad-network snippet
+  // into #adNetworkSlot, and the timer/progress elements live here in the HTML.
+  const demoNote = document.getElementById('adDemoNote');
+  if (demoNote) demoNote.style.display = appConfig.adNetwork ? 'none' : '';
+
   const ads = appConfig.adsense || {};
-  const enabled = ads.enabled && ads.clientId && ads.slotId;
+  if (!(ads.enabled && ads.clientId && ads.slotId)) return;
+  if (document.getElementById('adSenseSlot')) return;
 
-  box.innerHTML = '';
+  const slot = document.createElement('div');
+  slot.id = 'adSenseSlot';
+  slot.style.minHeight = '120px';
+  slot.style.marginTop = '10px';
+  const ins = document.createElement('ins');
+  ins.className = 'adsbygoogle';
+  ins.style.display = 'block';
+  ins.setAttribute('data-ad-client', ads.clientId);
+  ins.setAttribute('data-ad-slot', ads.slotId);
+  ins.setAttribute('data-ad-format', 'auto');
+  ins.setAttribute('data-full-width-responsive', 'true');
+  slot.appendChild(ins);
 
-  if (enabled) {
-    const note = document.createElement('div');
-    note.className = 'ad-inner';
-    note.innerHTML = '<b>Sponsored Ad</b><p>AdSense is connected. Watch the ad for 5 seconds, then claim your reward.</p><small>Advertisement</small>';
-    box.appendChild(note);
+  const inner = document.querySelector('#adBox .ad-inner');
+  if (inner) inner.appendChild(slot);
 
-    const adWrap = document.createElement('div');
-    adWrap.style.minHeight = '120px';
-    adWrap.style.marginTop = '10px';
-    const ins = document.createElement('ins');
-    ins.className = 'adsbygoogle';
-    ins.style.display = 'block';
-    ins.setAttribute('data-ad-client', ads.clientId);
-    ins.setAttribute('data-ad-slot', ads.slotId);
-    ins.setAttribute('data-ad-format', 'auto');
-    ins.setAttribute('data-full-width-responsive', 'true');
-    adWrap.appendChild(ins);
-    box.appendChild(adWrap);
-
-    const scriptSrc = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ads.clientId);
-    if (!document.querySelector('script[data-adsense-client="' + CSS.escape(ads.clientId) + '"]')) {
-      const s = document.createElement('script');
-      s.async = true;
-      s.src = scriptSrc;
-      s.crossOrigin = 'anonymous';
-      s.setAttribute('data-adsense-client', ads.clientId);
-      document.head.appendChild(s);
-    }
-    try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* AdSense may not be ready in local/demo environments */ }
-  } else {
-    const inner = document.createElement('div');
-    inner.className = 'ad-inner';
-    inner.innerHTML = '<b>✨ Demo Ad</b><p>This is a demo ad placeholder. AdSense is not connected yet, so no real ad is being shown. Connect AdSense in your server configuration to display real ads.</p><small>Demo advertisement</small>';
-    box.appendChild(inner);
+  const scriptSrc = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + encodeURIComponent(ads.clientId);
+  if (!document.querySelector('script[data-adsense-client="' + CSS.escape(ads.clientId) + '"]')) {
+    const s = document.createElement('script');
+    s.async = true;
+    s.src = scriptSrc;
+    s.crossOrigin = 'anonymous';
+    s.setAttribute('data-adsense-client', ads.clientId);
+    document.head.appendChild(s);
   }
-
-  const progressWrap = document.createElement('div');
-  progressWrap.id = 'adProgressWrap';
-  progressWrap.className = 'hidden';
-  progressWrap.innerHTML = '<div id="adProgress"></div>';
-  box.appendChild(progressWrap);
-
-  const timer = document.createElement('div');
-  timer.id = 'adTimer';
-  timer.className = 'muted';
-  timer.textContent = 'Click the button below to start the ad.';
-  box.appendChild(timer);
+  try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) { /* AdSense may not be ready locally */ }
 }
 
 // ---------- Sponsor links ----------

@@ -106,6 +106,13 @@ Bina traffic e kono earning hoy na — tai first step holo user ana.
 
 > Kono "OTP bypass" bosano hoy na — tahole keu onno user-er email diye login kore tar balance/UPI withdrawal churi korte parbe.
 
+### Real ad-network setup (free domain-e chole — recommended)
+1. Adsterra/PropellerAds type publisher account kholo → website `https://captcha-earn-c9ye.onrender.com/` add koro → approval na hole wait koro
+2. **Banner / Native zone** banao → network je **ad code snippet** dey, pura ta copy koro
+3. Render → **Environment** e `AD_NETWORK_CODE` namer variable banao → snippet ta value hisebe paste koro → Save + redeploy
+4. Site-er **Watch Ad** box-e asol ad dekhabe. Visitor ad dekhle/click korle **network tumake pay kore** — site theke auto taka ase na.
+5. Demo note chole jay, kintu "Watch Ad & Earn"₹0.5 reward eta **estimated model-i** thake.
+
 ### AdSense setup
 1. [google.com/adsense](https://google.com/adsense) e account kholo (own domain lagbe)
 2. Site e AdSense code verify koro → Ad unit banao → client ID (`ca-pub-...`) ar slot ID copy koro
