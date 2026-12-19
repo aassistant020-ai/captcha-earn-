@@ -93,11 +93,11 @@ Bina traffic e kono earning hoy na — tai first step holo user ana.
 > Render **Free** plan outbound SMTP ports `25/465/587` block kore — tai Gmail SMTP here chole na. Brevo API HTTPS (443) diye chole.
 
 1. [brevo.com](https://www.brevo.com/) e free signup koro → email verify koro
-2. Dashboard → **Senders** → **Add a sender** → tumar Gmail `aassistant020@email.com` bosao → verification link-e click koro
+2. Brevo signup-e je email use korecho, tar **verified default sender**-i use koro (example: `aassistant020@gmail.com`). `email.com` ba onno domain tumar owner na hole Brevo DMARC error dey — naya sender add korte hobe na.
 3. Dashboard → uporer-right profile → **SMTP & API** → **API Keys** → **Generate a new API key** → copy koro
 4. Render → service → **Environment** e dao:
    - `BREVO_API_KEY` = oi API key
-   - `BREVO_SENDER_EMAIL` = `aassistant020@email.com`
+   - `BREVO_SENDER_EMAIL` = `aassistant020@gmail.com` (Brevo-te verified sender)
    - `BREVO_SENDER_NAME` = `CaptchaEarn`
    - `OTP_SECRET` = kichu long random string
 5. Save koro → automatic redeploy → login page e email diye code chao → inbox-e (ba Spam) jabe ✅

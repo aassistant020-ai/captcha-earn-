@@ -70,6 +70,24 @@ if (!Array.isArray(db.sponsors)) db.sponsors = [];
 if (!db.stats) db.stats = { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, paidOut: 0 };
 if (typeof db.stats.sponsorClicks !== 'number') db.stats.sponsorClicks = 0;
 
+// Owner's EarnKaro link is seeded on first start (Render Free resets data on deploy).
+// Deleting it in the admin panel is respected for the lifetime of that database.
+if (!db.sponsorSeeded) {
+  db.sponsors = [{
+    id: 'flipkart-earnkaro',
+    title: 'Flipkart Offers',
+    url: 'https://fktr.in/cv6fN1k',
+    description: 'Shop on Flipkart through this link and support CaptchaEarn.',
+    icon: '🎁',
+    estimate: 0,
+    active: true,
+    clicks: 0,
+    createdAt: new Date().toISOString(),
+  }];
+  db.sponsorSeeded = true;
+  try { fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2)); } catch {}
+}
+
 function normEmail(v) { return String(v || '').trim().toLowerCase(); }
 function validEmail(e) { return e.length <= 254 && /^[^\s@]+@[^\s@]+\.[a-zA-Z]{2,}$/.test(e); }
 function legacyEmail(phone) { return `${phone}@legacy.local`; }

@@ -106,11 +106,11 @@ Tumi dekhecho DLT-te taka lagche — tai **phone OTP system remove** kore **emai
 
 **Brevo setup (ekbar-i korte hobe, free):**
 1. [brevo.com](https://www.brevo.com/) → **Sign Up** (free) → email verify koro
-2. Dashboard → **Senders** → **Add a sender** → `aassistant020@email.com` bosao → verification email-e click koro
+2. **Naya sender add korte hobe na.** Brevo signup-e tumi je email diyecho, tar **default verified sender**-i use korbo (example: `aassistant020@gmail.com`). `email.com` diye add korte gale DMARC error asbe (tumar domain na).
 3. Profile icon → **SMTP & API** → **API Keys** → **Generate a new API key** → copy koro
 4. Render dashboard → `captcha-earn` → **Environment** tab-e ei gulo add koro:
    - `BREVO_API_KEY` = oi API key
-   - `BREVO_SENDER_EMAIL` = `aassistant020@email.com`
+   - `BREVO_SENDER_EMAIL` = `aassistant020@gmail.com` (Brevo-te verified sender)
    - `BREVO_SENDER_NAME` = `CaptchaEarn`
    - `OTP_SECRET` = kichu lamba random string
 5. **Save Changes** → Render redeply (2–5 min)
