@@ -126,7 +126,7 @@ Tumi dekhecho DLT-te taka lagche — tai **phone OTP system remove** kore **emai
 1. Adsterra/PropellerAds-e publisher signup → website `https://captcha-earn-c9ye.onrender.com/` add koro → approval wait koro
 2. Banner/Native zone banao → network je **ad code** dey pura ta copy koro
 3. Render → **Environment** → `AD_NETWORK_CODE` → snippet paste → Save + redeploy
-4. Watch Ad box-e asol ad asbe; visitor impression/click-e network tumake taka dey. "₹0.5 per game" sudhu site-er estimated number.
+4. Code-ta site-er `<head>`-e bosbe (Monetag eta-i chay). Visitor impression/click-e network tumake taka dey. "₹0.5 per game" sudhu site-er estimated number — ad network theke auto taka ase na. Zone verify-er jonno `sw.js` file-ta root-e rakha lagbe (delete korte hobe na).
 
 ### 4b) Google AdSense (asol ad income) — account nei hole age banao
 1. [google.com/adsense](https://google.com/adsense) e Google account diye signup koro
