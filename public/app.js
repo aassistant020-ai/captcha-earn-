@@ -354,7 +354,7 @@ function watchAd(){
   btn.disabled=true; claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false; adTimerRunning=true;
   let sec=5; bar.style.width='0%'; timer.textContent=`Ad is playing... ${sec} seconds remaining`;
   const iv=setInterval(()=>{ sec--; bar.style.width=((5-sec)/5*100)+'%';
-    if(sec<=0){ clearInterval(iv); adReady=true; adTimerRunning=false; timer.textContent='✅ Ad finished! You can now claim ₹0.5.'; claim.classList.remove('hidden'); btn.disabled=false; btn.textContent='▶ Watch Ad Again'; }
+    if(sec<=0){ clearInterval(iv); adReady=true; adTimerRunning=false; timer.textContent='✅ Ad finished! You can now claim your site credit.'; claim.classList.remove('hidden'); btn.disabled=false; btn.textContent='▶ Watch Ad Again'; }
     else timer.textContent=`Ad is playing... ${sec} seconds remaining`;
   },1000);
 }
