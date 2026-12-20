@@ -19,7 +19,18 @@ function headers() { return { 'Content-Type': 'application/json', Authorization:
 async function api(path, opts = {}) {
   const r = await fetch(path, { headers: headers(), ...opts });
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.error || 'Something went wrong');
+  if (!r.ok) {
+    // Render free resets the JSON DB on restart, so a stored token can become invalid.
+    if (r.status === 401 && token && path !== '/api/auth/send-otp' && path !== '/api/auth/verify-otp') {
+      token = '';
+      localStorage.removeItem('token');
+      renderHeader();
+      const box = document.getElementById('loginBox');
+      if (box) box.classList.remove('hidden');
+      throw new Error('Your session expired (server restarted). Please log in again.');
+    }
+    throw new Error(data.error || 'Something went wrong');
+  }
   return data;
 }
 function needLogin() {
@@ -198,6 +209,8 @@ async function refreshDashboard() {
   if (!token) { renderHeader(); return; }
   try {
     const d = await api('/api/me');
+    const box = document.getElementById('loginBox');
+    if (box) box.classList.add('hidden');
     document.getElementById('dashboard').classList.remove('hidden');
     document.getElementById('balanceText').textContent = '₹' + Number(d.user.balance).toFixed(2);
     document.getElementById('gamesText').textContent = d.user.games || 0;
@@ -208,7 +221,16 @@ async function refreshDashboard() {
     document.getElementById('withdrawList').innerHTML = d.withdrawals.length
       ? d.withdrawals.map(w => `<div class="wd-item"><span>₹${Number(w.amount).toFixed(2)} → ${w.upiId}<br><small class="muted">${new Date(w.at).toLocaleString('en-IN')}</small></span><span class="status ${w.status}">${w.status}</span></div>`).join('')
       : 'You have not made any withdrawal requests yet.';
-  } catch (e) { /* ignore expired token / transient errors */ }
+  } catch (e) {
+    // Token is invalid after server restart/reset or expired.
+    token = '';
+    localStorage.removeItem('token');
+    const dash = document.getElementById('dashboard');
+    if (dash) dash.classList.add('hidden');
+    const box = document.getElementById('loginBox');
+    if (box) box.classList.remove('hidden');
+    if (!/Something went wrong/i.test(String(e.message || ''))) msg('loginMsg', e.message || 'Please log in again.', false);
+  }
   renderHeader();
 }
 
@@ -371,6 +393,21 @@ async function requestWithdraw(){
   const amount=document.getElementById('amountInput').value;
   try{ const d=await api('/api/withdraw',{method:'POST',body:JSON.stringify({upiId,amount})}); msg('withdrawMsg','✅ '+d.message,true); await refreshDashboard(); }
   catch(e){ msg('withdrawMsg',e.message,false); }
+}
+
+// ---------- Help & Support (WhatsApp) ----------
+function sendSupportMessage() {
+  const name = (document.getElementById('supportName').value || '').trim();
+  const phone = (document.getElementById('supportPhone').value || '').trim();
+  const reason = (document.getElementById('supportReason').value || '').trim();
+  const cleanPhone = phone.replace(/[^0-9+]/g, '');
+  if (!name) { msg('supportMsg', 'Please enter your name.', false); return; }
+  if (!cleanPhone || cleanPhone.replace(/\D/g, '').length < 8) { msg('supportMsg', 'Please enter a valid phone number.', false); return; }
+  if (!reason) { msg('supportMsg', 'Please write your reason/message.', false); return; }
+  const text = `Hello CaptchaEarn Support,%0A%0AName: ${encodeURIComponent(name)}%0APhone: ${encodeURIComponent(cleanPhone)}%0AReason: ${encodeURIComponent(reason)}%0A%0ASent from CaptchaEarn website.`;
+  const wa = `https://wa.me/918116652563?text=${text}`;
+  window.open(wa, '_blank', 'noopener');
+  msg('supportMsg', '✅ WhatsApp opened. Please send the message to complete your support request.', true);
 }
 
 // Init

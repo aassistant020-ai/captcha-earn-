@@ -20,7 +20,7 @@
     <span>₹ Captcha<span>Earn</span></span>
   </div>
   <nav>
-    <a href="#games">Games</a><a href="#sponsors">Sponsors</a><a href="#how">How It Works</a><a href="#withdraw">Withdraw</a>
+    <a href="#games">Games</a><a href="#sponsors">Sponsors</a><a href="#how">How It Works</a><a href="#withdraw">Withdraw</a><a href="#support">Help & Support</a>
     <a href="admin.html" class="admin-link">Owner Login</a>
   </nav>
   <div id="headerAuth" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
@@ -118,7 +118,6 @@
         <div class="ad-inner">
           <b>✨ Sponsored Ad</b>
           <p id="adDemoNote">This is a demo ad placeholder. Connect an ad network from the server configuration to show real ads here.</p>
-          <div id="adNetworkSlot"><!--AD_NETWORK_SLOT--></div>
           <small>Advertisement</small>
         </div>
         <div id="adProgressWrap" class="hidden"><div id="adProgress"></div></div>
@@ -174,6 +173,20 @@
   </div>
   <div id="myWithdrawals"><h3>Your Withdrawal History</h3><div id="withdrawList" class="muted">Log in to see your withdrawal history.</div></div>
   <div id="myTxWrap"><h3>Recent Earnings</h3><div id="txList" class="muted">—</div></div>
+</section>
+
+<!-- SUPPORT -->
+<section id="support" class="card center-card">
+  <h2>💬 Help & Support</h2>
+  <p class="muted">Need help? Send a message on WhatsApp. Fill all details so we can assist you faster.</p>
+  <div id="supportForm">
+    <input id="supportName" type="text" placeholder="Your name (required)" required>
+    <input id="supportPhone" type="tel" inputmode="tel" placeholder="Your phone number (required)" required>
+    <textarea id="supportReason" rows="4" placeholder="Reason / message (required)" required style="width:100%;padding:14px 16px;border:1px solid #e5e7f0;border-radius:12px;font-size:15px;outline:none;resize:vertical;font-family:inherit"></textarea>
+    <button class="btn primary full" onclick="sendSupportMessage()">Open WhatsApp Message →</button>
+    <p id="supportMsg" class="msg"></p>
+    <small class="muted">WhatsApp support: +91 81166 52563</small>
+  </div>
 </section>
 
 <footer>
