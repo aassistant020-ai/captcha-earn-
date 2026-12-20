@@ -34,6 +34,8 @@ const AD_NETWORK_CODE = process.env.AD_NETWORK_CODE || '';
 const AD_WATCH_SECONDS = Math.max(15, Number(process.env.AD_WATCH_SECONDS || 30));
 // Monetag Direct Link / SmartLink: clicking it opens a real advertiser page.
 const AD_WATCH_LINK = process.env.AD_WATCH_LINK || '';
+// Visitor's share of the owner's actual sponsor commission (percent).
+const SPONSOR_SHARE_PERCENT = Math.max(0, Math.min(50, Number(process.env.SPONSOR_SHARE_PERCENT || 10)));
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -66,16 +68,19 @@ function loadDB() {
       transactions: [], // {email,type,amount,detail,at}
       withdrawals: [],  // {id,email,upiId,amount,status,at,decidedAt}
       notifications: [],// owner notifications
-      sponsors: [],     // {id,title,url,description,icon,estimate,active,clicks,lastClickedAt,createdAt}
-      stats: { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, paidOut: 0 },
+      sponsors: [],     // {id,title,url,description,image,icon,estimate,commission,active,clicks,lastClickedAt,createdAt}
+      sponsorClaims: [],// {id,email,sponsorId,sponsorTitle,expectedCommission,sharePercent,status,at,decidedAt}
+      stats: { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 },
     };
   }
 }
 let db = loadDB();
 // Migrations: sponsor system + phone -> email accounts.
 if (!Array.isArray(db.sponsors)) db.sponsors = [];
-if (!db.stats) db.stats = { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, paidOut: 0 };
+if (!Array.isArray(db.sponsorClaims)) db.sponsorClaims = [];
+if (!db.stats) db.stats = { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 };
 if (typeof db.stats.sponsorClicks !== 'number') db.stats.sponsorClicks = 0;
+if (typeof db.stats.sponsorPayout !== 'number') db.stats.sponsorPayout = 0;
 
 // Owner's EarnKaro link is seeded on first start (Render Free resets data on deploy).
 // Deleting it in the admin panel is respected for the lifetime of that database.
@@ -88,6 +93,7 @@ if (!db.sponsorSeeded) {
     image: '/logo.svg',
     icon: '🎁',
     estimate: 0,
+    commission: 0,
     active: true,
     clicks: 0,
     createdAt: new Date().toISOString(),
@@ -239,6 +245,7 @@ function otpConfig() {
     emailOtp: EMAIL_LIVE,
     adNetwork: !!AD_NETWORK_CODE,
     adWatchLink: AD_WATCH_LINK,
+    sponsorSharePercent: SPONSOR_SHARE_PERCENT,
     adsense: { enabled: !!(ADSENSE_CLIENT_ID && ADSENSE_SLOT_ID), clientId: ADSENSE_CLIENT_ID, slotId: ADSENSE_SLOT_ID },
     incomeMode: 'estimated',
   };
@@ -259,8 +266,10 @@ function publicSponsors() {
     title: s.title,
     url: s.url,
     description: s.description || '',
-    image: safeSponsorUrl(s.image) || '',
-    icon: s.icon || '🔗'
+    image: safeSponsorUrl(s.image) || (/^\/[A-Za-z0-9_\-\.]+$/.test(String(s.image || '')) ? String(s.image) : ''),
+    icon: s.icon || '🔗',
+    commission: Number(s.commission) || 0,
+    sharePercent: SPONSOR_SHARE_PERCENT
   }));
 }
 function sponsorEstimate() {
@@ -296,6 +305,31 @@ async function handleAPI(req, res, url) {
     db.stats.sponsorClicks = (Number(db.stats.sponsorClicks) || 0) + 1;
     saveDB();
     return sendJSON(res, 200, { ok: true, clicks: s.clicks });
+  }
+
+  // Visitor claims their share after buying from a sponsor link.
+  if (p === '/api/sponsor/claim' && req.method === 'POST') {
+    const user = getUserFromReq(req);
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
+    const s = db.sponsors.find(x => x.id === String(body.sponsorId || ''));
+    if (!s || !s.active) return sendJSON(res, 404, { error: 'Sponsor offer not available' });
+    const already = db.sponsorClaims.find(c => c.email === user.email && c.sponsorId === s.id && c.status === 'pending');
+    if (already) return sendJSON(res, 400, { error: 'Your purchase claim is already pending. The owner will review it.' });
+    const c = {
+      id: crypto.randomBytes(5).toString('hex'),
+      email: user.email,
+      sponsorId: s.id,
+      sponsorTitle: s.title,
+      expectedCommission: Math.max(0, round2(parseFloat(s.commission) || 0)),
+      sharePercent: SPONSOR_SHARE_PERCENT,
+      status: 'pending',
+      at: new Date().toISOString(),
+    };
+    db.sponsorClaims.unshift(c);
+    db.sponsorClaims = db.sponsorClaims.slice(0, 500);
+    notify('🛒 New Sponsor Purchase Claim', `User: ${user.email}\nOffer: ${s.title}\nExpected commission: Rs ${c.expectedCommission}\nShare: ${c.sharePercent}%\nReview in the Admin Panel.`);
+    saveDB();
+    return sendJSON(res, 200, { ok: true, claim: c, expectedShare: round2(c.expectedCommission * c.sharePercent / 100) });
   }
 
   // OTP send — delivered by email when SMTP is configured, demo code otherwise
@@ -467,9 +501,10 @@ async function handleAPI(req, res, url) {
       id: crypto.randomBytes(4).toString('hex'),
       title, url,
       description: String(body.description || '').trim().slice(0, 240),
-      image: safeSponsorUrl(body.image) || '',
+      image: safeSponsorUrl(body.image) || (/^\/[A-Za-z0-9_\-\.]+$/.test(String(body.image || '').trim()) ? String(body.image).trim() : ''),
       icon: String(body.icon || '🔗').trim().slice(0, 8) || '🔗',
       estimate: Math.max(0, round2(parseFloat(body.estimate) || 0)),
+      commission: Math.max(0, round2(parseFloat(body.commission) || 0)),
       active: body.active !== false,
       clicks: 0,
       createdAt: new Date().toISOString(),
@@ -500,12 +535,40 @@ async function handleAPI(req, res, url) {
       s.url = u;
     }
     if (body.description !== undefined) s.description = String(body.description).trim().slice(0, 240);
-    if (body.image !== undefined) s.image = safeSponsorUrl(body.image) || '';
+    if (body.image !== undefined) s.image = safeSponsorUrl(body.image) || (/^\/[A-Za-z0-9_\-\.]+$/.test(String(body.image || '').trim()) ? String(body.image).trim() : '');
     if (body.icon !== undefined) s.icon = String(body.icon).trim().slice(0, 8) || '🔗';
     if (body.estimate !== undefined) s.estimate = Math.max(0, round2(parseFloat(body.estimate) || 0));
+    if (body.commission !== undefined) s.commission = Math.max(0, round2(parseFloat(body.commission) || 0));
     if (body.active !== undefined) s.active = !!body.active;
     saveDB();
     return sendJSON(res, 200, { ok: true, sponsor: s });
+  }
+
+  // Owner approves/rejects a visitor's sponsor purchase claim and sets actual commission.
+  if (p.startsWith('/api/admin/sponsor-claims/') && req.method === 'POST') {
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
+    const id = p.split('/').pop();
+    const c = db.sponsorClaims.find(x => x.id === id);
+    if (!c) return sendJSON(res, 404, { error: 'Claim not found' });
+    if (c.status !== 'pending') return sendJSON(res, 400, { error: 'This claim is already decided' });
+    const status = body.status === 'approved' ? 'approved' : (body.status === 'rejected' ? 'rejected' : '');
+    if (!status) return sendJSON(res, 400, { error: 'Choose approve or reject' });
+
+    if (status === 'approved') {
+      const actual = Math.max(0, round2(parseFloat(body.commission) || 0));
+      const share = round2(actual * SPONSOR_SHARE_PERCENT / 100);
+      const user = db.users[c.email];
+      if (!user) return sendJSON(res, 404, { error: 'User account not found' });
+      c.actualCommission = actual;
+      c.userShare = share;
+      credit(user, share, 'sponsor', `Sponsor purchase share: ${c.sponsorTitle}`);
+      db.stats.sponsorPayout = round2((db.stats.sponsorPayout || 0) + share);
+      notify('✅ Sponsor Share Credited', `${user.email} earned Rs ${share} (${SPONSOR_SHARE_PERCENT}% of Rs ${actual} commission) from ${c.sponsorTitle}.`);
+    }
+    c.status = status;
+    c.decidedAt = new Date().toISOString();
+    saveDB();
+    return sendJSON(res, 200, { ok: true, claim: c });
   }
 
   // ---- Admin ----
@@ -536,6 +599,8 @@ async function handleAPI(req, res, url) {
       totalUsers: Object.keys(db.users).length, totalGames: Object.values(db.users).reduce((s,u)=>s+(u.games||0),0),
       pendingWithdrawals: pending,
       sponsors: db.sponsors,
+      sponsorClaims: db.sponsorClaims.slice(0, 100),
+      sponsorSharePercent: SPONSOR_SHARE_PERCENT,
       sponsorEstimate: sponsorEstimate(),
       users: Object.values(db.users).slice(-50).reverse(),
       withdrawals: db.withdrawals.slice(0, 100),

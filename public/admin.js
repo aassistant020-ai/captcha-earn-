@@ -63,7 +63,9 @@ function renderAdmin(d){
   userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>✉️ ${u.email || u.phone || 'unknown'} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
   stSponsorClicks.textContent = (d.stats && d.stats.sponsorClicks) || 0;
   stSponsorIncome.textContent = fmt(d.sponsorEstimate || 0);
+  stSponsorPayout.textContent = fmt((d.stats && d.stats.sponsorPayout) || 0);
   renderSponsorAdmin(d.sponsors || []);
+  renderPurchaseClaims(d.sponsorClaims || [], d.sponsorSharePercent || 10);
   checkTelegramStatus();
 }
 async function testTelegram(){
@@ -98,7 +100,7 @@ function setSpMsg(text, ok){
 }
 function clearSponsorForm(){
   editingSponsorId='';
-  ['spTitle','spUrl','spDesc','spImage','spIcon','spEstimate'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['spTitle','spUrl','spDesc','spImage','spIcon','spEstimate','spCommission'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('spActive').checked=true;
   document.getElementById('spSaveBtn').textContent='＋ Add Sponsor Link';
   document.getElementById('spCancelBtn').classList.add('hidden');
@@ -111,6 +113,7 @@ function sponsorPayload(){
     image: document.getElementById('spImage').value.trim(),
     icon: document.getElementById('spIcon').value.trim() || '🔗',
     estimate: document.getElementById('spEstimate').value,
+    commission: document.getElementById('spCommission').value,
     active: document.getElementById('spActive').checked
   };
 }
@@ -136,6 +139,7 @@ function editSponsor(id){
   document.getElementById('spImage').value=s.image||'';
   document.getElementById('spIcon').value=s.icon||'';
   document.getElementById('spEstimate').value=s.estimate||'';
+  document.getElementById('spCommission').value=s.commission||'';
   document.getElementById('spActive').checked=!!s.active;
   document.getElementById('spSaveBtn').textContent='💾 Update Sponsor Link';
   document.getElementById('spCancelBtn').classList.remove('hidden');
@@ -172,6 +176,34 @@ function renderSponsorAdmin(list){
         <button class="btn small" style="background:#ff6b6b" onclick="deleteSponsor('${escA(s.id)}')">Delete</button>
       </span>
     </div>`).join('');
+}
+
+function renderPurchaseClaims(list, pct){
+  const box=document.getElementById('purchaseClaimList'); if(!box) return;
+  const pending=list.filter(c=>c.status==='pending');
+  if(!pending.length){ box.innerHTML='No pending purchase claims.'; return; }
+  box.innerHTML=pending.map(c=>`
+    <div class="tx-item" style="flex-wrap:wrap;gap:8px;align-items:center">
+      <span style="flex:1;min-width:240px"><b>${escA(c.sponsorTitle||'Sponsor offer')}</b><br>
+        <small class="muted">👤 ${escA(c.email)} • expected commission ₹${Number(c.expectedCommission||0).toFixed(2)} • visitor gets ${pct}% • ${new Date(c.at).toLocaleString('en-IN')}</small>
+      </span>
+      <span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <input id="claimComm_${escA(c.id)}" type="number" min="0" step="0.01" placeholder="Actual ₹ commission" style="width:150px;margin:0">
+        <button class="btn small" style="background:#16c784;color:#04150c" onclick="decideClaim('${escA(c.id)}','approved')">✅ Approve & Credit ${pct}%</button>
+        <button class="btn small" style="background:#ff6b6b" onclick="decideClaim('${escA(c.id)}','rejected')">❌ Reject</button>
+      </span>
+    </div>`).join('');
+}
+async function decideClaim(id,status){
+  const input=document.getElementById('claimComm_'+id);
+  const commission=status==='approved' ? Number((input&&input.value)||0) : 0;
+  if(status==='approved' && (!commission || commission<=0)){ alert('Enter the actual commission amount first.'); return; }
+  try{
+    const r=await fetch('/api/admin/sponsor-claims/'+id,{method:'POST',headers:{'Content-Type':'application/json','x-admin-password':adminPass},body:JSON.stringify({status,commission})});
+    const d=await r.json(); if(!r.ok) throw new Error(d.error||'Error');
+    alert(status==='approved' ? `✅ Approved — visitor credited ₹${Number((d.claim&&d.claim.userShare)||0).toFixed(2)}.` : '❌ Claim rejected.');
+    loginAdmin();
+  }catch(e){ alert(e.message); }
 }
 
 if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); } else { loadAdminConfig(); }

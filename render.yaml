@@ -31,6 +31,9 @@ services:
       - key: AD_WATCH_LINK
         value: https://uplcm.com/4/12533695
         sync: false
+      - key: SPONSOR_SHARE_PERCENT
+        value: "10"
+        sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
       - key: TELEGRAM_CHAT_ID

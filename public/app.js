@@ -124,16 +124,22 @@ function renderSponsors() {
   const cards = sponsorLinks.map(s => {
     const target = safeLink(s.url);
     if (!target) return '';
-    const photo = safeLink(s.image);
+    const photo = safeLink(s.image) || (/^\/[A-Za-z0-9_\-\.]+$/.test(String(s.image || '')) ? String(s.image) : '');
     const img = photo
-      ? `<img src="${esc(photo)}" alt="${esc(s.title)}" loading="lazy" style="width:100%;height:140px;object-fit:cover;border-radius:12px;margin-bottom:10px">`
-      : `<div class="game-icon">${esc(s.icon || '🔗')}</div>`;
+      ? `<img src="${esc(photo)}" alt="${esc(s.title)}" loading="lazy" class="sponsor-photo">`
+      : `<div class="sponsor-anim"><span>${esc(s.icon || '🛍️')}</span><small>Featured offer</small></div>`;
+    const pct = Number(s.sharePercent || 10);
+    const expected = Number(s.commission || 0) * pct / 100;
+    const shareNote = expected > 0
+      ? `Buy through this link and claim ${pct}% of the owner's commission (about ₹${expected.toFixed(2)}).`
+      : `Buy through this link and claim ${pct}% of the owner's commission after the owner confirms it.`;
     return `<div class="game-card">
       ${img}
       <h3>${esc(s.title)}</h3>
       <p>${esc(s.description || 'Visit the sponsor to learn more.')}</p>
       <button class="btn primary full" onclick="openSponsor('${esc(s.id)}')">Sponsored Offer ↗</button>
-      <small class="muted">Product details above • opens the sponsor's affiliate link in a new tab</small>
+      <button class="btn success full" onclick="claimSponsorPurchase('${esc(s.id)}')">I Purchased — Claim ${pct}% ↗</button>
+      <small class="muted">${shareNote} Owner approves after checking the affiliate commission.</small>
     </div>`;
   }).join('');
   box.innerHTML = cards || empty;
@@ -150,6 +156,13 @@ async function openSponsor(id) {
   // the actual commission is paid by the sponsor, if their program allows it.
   fetch('/api/sponsor/click', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) }).catch(() => {});
   window.open(url, '_blank', 'noopener');
+}
+async function claimSponsorPurchase(id) {
+  if (needLogin()) return;
+  try {
+    const d = await api('/api/sponsor/claim', { method: 'POST', body: JSON.stringify({ sponsorId: id }) });
+    msg('sponsorMsg', `✅ Purchase claim submitted. Expected share: ₹${Number(d.expectedShare || 0).toFixed(2)} (owner approves after confirming actual commission).`, true);
+  } catch (e) { msg('sponsorMsg', e.message, false); }
 }
 
 // ---------- Email OTP Login ----------

@@ -39,6 +39,7 @@
     <div class="stat"><small>✅ Paid to Users</small><b id="stPaid">₹0</b></div>
     <div class="stat"><small>🔗 Sponsor Clicks</small><b id="stSponsorClicks">0</b></div>
     <div class="stat"><small>🔗 Sponsor Est. Income</small><b id="stSponsorIncome">₹0</b></div>
+    <div class="stat"><small>🎁 Sponsor Share Paid to Users</small><b id="stSponsorPayout">₹0</b></div>
   </div>
 
   <div class="card"><h3>🔔 Notifications (Withdrawal requests will appear here)</h3><div id="notifList" class="muted">No notifications yet.</div>
@@ -65,6 +66,7 @@
     <div class="row">
       <input id="spIcon" placeholder="Emoji icon (e.g. 🎁)" maxlength="8" style="flex:0 0 160px">
       <input id="spEstimate" type="number" min="0" step="0.01" placeholder="Estimated ₹ per click (your records)">
+      <input id="spCommission" type="number" min="0" step="0.01" placeholder="Expected ₹ commission per purchase (for visitor 10% display)">
     </div>
     <label style="display:flex;gap:8px;align-items:center;margin:10px 0;color:#9aa3c7;font-size:14px">
       <input id="spActive" type="checkbox" checked style="width:auto;margin:0"> Show this offer on the website
@@ -74,6 +76,11 @@
     <p id="spMsg" class="msg"></p>
     <hr style="border-color:#ffffff18;margin:16px 0">
     <div id="sponsorAdminList" class="muted">Loading...</div>
+  </div>
+
+  <div class="card"><h3>🛒 Sponsor Purchase Claims (Visitor 10% Share)</h3>
+    <p class="muted">When a visitor buys through your affiliate link and clicks “I Purchased”, the claim appears here. Enter the <b>actual commission you received</b> and approve — the visitor automatically gets 10% credited to their balance.</p>
+    <div id="purchaseClaimList" class="muted">Loading...</div>
   </div>
 
   <div class="card"><h3>ℹ️ Income Model (Estimated)</h3>
