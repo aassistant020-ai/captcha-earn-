@@ -1,3 +1,17 @@
+// Monetag multidimensional tag / site verification (keep this block at the top).
+// The file is served at https://captcha-earn-c9ye.onrender.com/sw.js
+try {
+  self.options = {
+    "domain": "3nbf4.com",
+    "zoneId": 12532566
+  };
+  self.lary = "";
+  importScripts('https://3nbf4.com/act/files/service-worker.min.js?r=sw');
+} catch (e) {
+  // If the ad network is temporarily unreachable, the app's own PWA still works.
+}
+
+// ---- CaptchaEarn PWA service worker ----
 const CACHE_NAME = 'captcha-earn-v2';
 const SHELL_ASSETS = [
   '/',
@@ -36,28 +50,32 @@ self.addEventListener('fetch', (event) => {
 
   // Navigation: network-first, fallback to cached page/app shell.
   if (request.mode === 'navigate') {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-          return response;
-        })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
-    );
+    try {
+      event.respondWith(
+        fetch(request)
+          .then((response) => {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+            return response;
+          })
+          .catch(() => caches.match(request).then((cached) => cached || caches.match('/index.html')))
+      );
+    } catch (e) { /* Ad-network SW already handled this request */ }
     return;
   }
 
   // Static assets: network-first, then cache (so updates appear immediately).
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response && response.status === 200) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-        }
-        return response;
-      })
-      .catch(() => caches.match(request))
-  );
+  try {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+  } catch (e) { /* Ad-network SW already handled this request */ }
 });
