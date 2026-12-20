@@ -32,6 +32,8 @@ const ADSENSE_SLOT_ID = process.env.ADSENSE_SLOT_ID || '';
 // Injected into the ad box at serve time. Owner-controlled env value.
 const AD_NETWORK_CODE = process.env.AD_NETWORK_CODE || '';
 const AD_WATCH_SECONDS = Math.max(15, Number(process.env.AD_WATCH_SECONDS || 30));
+// Monetag Direct Link / SmartLink: clicking it opens a real advertiser page.
+const AD_WATCH_LINK = process.env.AD_WATCH_LINK || '';
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -235,6 +237,7 @@ function otpConfig() {
     authMode: EMAIL_LIVE ? 'email' : 'demo',
     emailOtp: EMAIL_LIVE,
     adNetwork: !!AD_NETWORK_CODE,
+    adWatchLink: AD_WATCH_LINK,
     adsense: { enabled: !!(ADSENSE_CLIENT_ID && ADSENSE_SLOT_ID), clientId: ADSENSE_CLIENT_ID, slotId: ADSENSE_SLOT_ID },
     incomeMode: 'estimated',
   };

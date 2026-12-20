@@ -5,7 +5,7 @@ let resendTimer = null;
 let captchaId = '', captchaAnswerLocal = '';
 let adReady = false;
 let adTimerRunning = false;
-let appConfig = { adNetwork: false, adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
+let appConfig = { adNetwork: false, adWatchLink: '', adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
 let deferredInstallPrompt = null;
 let sponsorLinks = [];
 
@@ -51,6 +51,7 @@ async function loadConfig() {
     if (cfg && typeof cfg === 'object') {
       appConfig = {
         adNetwork: !!cfg.adNetwork,
+        adWatchLink: String(cfg.adWatchLink || ''),
         adsense: {
           enabled: !!(cfg.adsense && cfg.adsense.enabled),
           clientId: String((cfg.adsense && cfg.adsense.clientId) || ''),
@@ -402,12 +403,22 @@ async function watchAd(){
     return;
   }
 
-  // Real ad display is controlled by the installed ad network (Monetag tag/SW).
+  // Open the real advertiser page (Monetag Direct Link) in a new tab when configured.
+  if (appConfig.adWatchLink) {
+    const safe = safeLink(appConfig.adWatchLink);
+    if (safe) {
+      const opened = window.open(safe, '_blank', 'noopener');
+      if (!opened) {
+        msg('adMsg', 'Please allow pop-ups for this site to open the ad page, then watch it for 30s.', false);
+      }
+    }
+  }
+
   // We enforce a 30s visible timer on the server + client before credit.
   adTimerRunning = true;
   btn.textContent = '👀 Ad is running...';
   bar.style.width = '0%';
-  timer.textContent = `Sponsored ad running... keep this page open for ${adSecondsLeft}s.`;
+  timer.textContent = `Sponsored ad opened in a new tab — keep this page open for ${adSecondsLeft}s.`;
 
   adInterval = setInterval(() => {
     // Count only while the page is visible so users can't hide it and instantly claim.
@@ -422,11 +433,11 @@ async function watchAd(){
       clearInterval(adInterval); adInterval = null;
       adReady = true; adTimerRunning = false;
       bar.style.width = '100%';
-      timer.textContent = '✅ 30 seconds completed. You can now claim your site credit.';
+      timer.textContent = `✅ ${adWatchSeconds} seconds completed. You can now claim your site credit.`;
       claim.classList.remove('hidden');
       btn.disabled = false; btn.textContent = '▶ Watch Ad Again';
     } else {
-      timer.textContent = `Sponsored ad running... keep this page open for ${adSecondsLeft}s.`;
+      timer.textContent = `Sponsored ad opened — keep this page open for ${adSecondsLeft}s.`;
     }
   }, 1000);
 }
