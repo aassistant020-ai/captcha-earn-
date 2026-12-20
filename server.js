@@ -84,7 +84,8 @@ if (!db.sponsorSeeded) {
     id: 'flipkart-earnkaro',
     title: 'Flipkart Offers',
     url: 'https://fktr.in/cv6fN1k',
-    description: 'Shop on Flipkart through this link and support CaptchaEarn.',
+    description: 'Shop deals on Flipkart through this link and support CaptchaEarn.',
+    image: '/logo.svg',
     icon: '🎁',
     estimate: 0,
     active: true,
@@ -258,6 +259,7 @@ function publicSponsors() {
     title: s.title,
     url: s.url,
     description: s.description || '',
+    image: safeSponsorUrl(s.image) || '',
     icon: s.icon || '🔗'
   }));
 }
@@ -464,7 +466,8 @@ async function handleAPI(req, res, url) {
     const s = {
       id: crypto.randomBytes(4).toString('hex'),
       title, url,
-      description: String(body.description || '').trim().slice(0, 200),
+      description: String(body.description || '').trim().slice(0, 240),
+      image: safeSponsorUrl(body.image) || '',
       icon: String(body.icon || '🔗').trim().slice(0, 8) || '🔗',
       estimate: Math.max(0, round2(parseFloat(body.estimate) || 0)),
       active: body.active !== false,
@@ -496,7 +499,8 @@ async function handleAPI(req, res, url) {
       if (!u) return sendJSON(res, 400, { error: 'Please enter a valid http(s) referral URL' });
       s.url = u;
     }
-    if (body.description !== undefined) s.description = String(body.description).trim().slice(0, 200);
+    if (body.description !== undefined) s.description = String(body.description).trim().slice(0, 240);
+    if (body.image !== undefined) s.image = safeSponsorUrl(body.image) || '';
     if (body.icon !== undefined) s.icon = String(body.icon).trim().slice(0, 8) || '🔗';
     if (body.estimate !== undefined) s.estimate = Math.max(0, round2(parseFloat(body.estimate) || 0));
     if (body.active !== undefined) s.active = !!body.active;

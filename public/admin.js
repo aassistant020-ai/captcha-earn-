@@ -98,7 +98,7 @@ function setSpMsg(text, ok){
 }
 function clearSponsorForm(){
   editingSponsorId='';
-  ['spTitle','spUrl','spDesc','spIcon','spEstimate'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
+  ['spTitle','spUrl','spDesc','spImage','spIcon','spEstimate'].forEach(id=>{ const el=document.getElementById(id); if(el) el.value=''; });
   document.getElementById('spActive').checked=true;
   document.getElementById('spSaveBtn').textContent='＋ Add Sponsor Link';
   document.getElementById('spCancelBtn').classList.add('hidden');
@@ -108,6 +108,7 @@ function sponsorPayload(){
     title: document.getElementById('spTitle').value.trim(),
     url: document.getElementById('spUrl').value.trim(),
     description: document.getElementById('spDesc').value.trim(),
+    image: document.getElementById('spImage').value.trim(),
     icon: document.getElementById('spIcon').value.trim() || '🔗',
     estimate: document.getElementById('spEstimate').value,
     active: document.getElementById('spActive').checked
@@ -132,6 +133,7 @@ function editSponsor(id){
   document.getElementById('spTitle').value=s.title||'';
   document.getElementById('spUrl').value=s.url||'';
   document.getElementById('spDesc').value=s.description||'';
+  document.getElementById('spImage').value=s.image||'';
   document.getElementById('spIcon').value=s.icon||'';
   document.getElementById('spEstimate').value=s.estimate||'';
   document.getElementById('spActive').checked=!!s.active;
@@ -162,7 +164,7 @@ function renderSponsorAdmin(list){
       <span style="flex:1;min-width:220px">
         <b>${escA(s.icon||'🔗')} ${escA(s.title)}</b> <span class="status ${s.active?'approved':'pending'}">${s.active?'Active':'Hidden'}</span><br>
         <small class="muted">${escA(s.url)}</small><br>
-        <small class="muted">${escA(s.description||'')} • Est. ₹${Number(s.estimate||0).toFixed(2)}/click • ${s.clicks||0} clicks${s.lastClickedAt?' • last '+new Date(s.lastClickedAt).toLocaleString('en-IN'):''}</small>
+        <small class="muted">${escA(s.description||'')} • ${s.image?'🖼️ photo set':''} • Est. ₹${Number(s.estimate||0).toFixed(2)}/click • ${s.clicks||0} clicks${s.lastClickedAt?' • last '+new Date(s.lastClickedAt).toLocaleString('en-IN'):''}</small>
       </span>
       <span style="display:flex;gap:6px;flex-wrap:wrap">
         <button class="btn small" onclick="toggleSponsor('${escA(s.id)}')">${s.active?'Hide':'Show'}</button>

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sponsored Ad — CaptchaEarn</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#0b1020; color:#fff; }
+  .bar { display:flex; align-items:center; gap:12px; padding:10px 14px; background:#11162c; border-bottom:1px solid #232a4d; position:sticky; top:0; z-index:10; }
+  .brand { font-weight:800; color:#8b7bff; }
+  .badge { margin-left:auto; background:#2ee59d; color:#04150c; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; }
+  .timer { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; min-width:64px; text-align:center; }
+  .adframe { width:100%; height:calc(100vh - 116px); border:0; background:#fff; display:block; }
+  .foot { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#11162c; border-top:1px solid #232a4d; }
+  .note { color:#a9b0d0; font-size:12px; flex:1; }
+  button { background:#2ee59d; color:#04150c; border:0; border-radius:10px; padding:10px 16px; font-weight:800; cursor:pointer; }
+  button[disabled] { background:#3a4163; color:#a9b0d0; cursor:not-allowed; }
+  button.ghost { background:transparent; color:#fff; border:1px solid #3a4163; }
+  .skip { display:none; }
+  .skip.show { display:inline-block; }
+  .fallback { padding:24px; text-align:center; }
+  .fallback a { color:#8b7bff; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <span class="brand">₹ CaptchaEarn</span>
+  <span id="status" class="badge">Sponsored ad</span>
+  <span id="timer" class="timer">30</span>
+</div>
+<iframe id="adframe" class="adframe" title="Sponsored advertisement" referrerpolicy="no-referrer"></iframe>
+<div class="foot">
+  <span class="note" id="note">Watch the sponsored page. Skip button appears after the timer.</span>
+  <button id="skipBtn" class="skip" onclick="finish()">Skip Ad →</button>
+  <button class="ghost" onclick="window.close()">Close</button>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const url = params.get('url') || '';
+const secs = Math.max(15, Math.min(120, Number(params.get('secs') || 30)));
+const timerEl = document.getElementById('timer');
+const skipBtn = document.getElementById('skipBtn');
+const note = document.getElementById('note');
+
+if (!/^https?:\/\//i.test(url)) {
+  document.getElementById('adframe').style.display = 'none';
+  note.innerHTML = '<div class="fallback">No ad URL configured. <a href="/">Return to CaptchaEarn</a></div>';
+} else {
+  document.getElementById('adframe').src = url;
+}
+
+let left = secs;
+timerEl.textContent = String(left);
+const iv = setInterval(() => {
+  if (document.hidden) return;
+  left--;
+  timerEl.textContent = String(Math.max(0, left));
+  if (left <= 0) {
+    clearInterval(iv);
+    timerEl.textContent = '0';
+    skipBtn.classList.add('show');
+    note.textContent = 'You can now skip the ad and return to the site.';
+  }
+}, 1000);
+
+function finish() {
+  try { if (window.opener) window.opener.postMessage({ type: 'captch-earn-ad-finished' }, location.origin); } catch (e) {}
+  window.close();
+}
+</script>
+</body>
+</html>

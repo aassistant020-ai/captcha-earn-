@@ -122,13 +122,18 @@ function renderSponsors() {
   if (!box) return;
   const empty = '<p class="muted center" style="grid-column:1/-1">No sponsored offers yet. Please check back later.</p>';
   const cards = sponsorLinks.map(s => {
-    if (!safeLink(s.url)) return '';
+    const target = safeLink(s.url);
+    if (!target) return '';
+    const photo = safeLink(s.image);
+    const img = photo
+      ? `<img src="${esc(photo)}" alt="${esc(s.title)}" loading="lazy" style="width:100%;height:140px;object-fit:cover;border-radius:12px;margin-bottom:10px">`
+      : `<div class="game-icon">${esc(s.icon || '🔗')}</div>`;
     return `<div class="game-card">
-      <div class="game-icon">${esc(s.icon || '🔗')}</div>
+      ${img}
       <h3>${esc(s.title)}</h3>
       <p>${esc(s.description || 'Visit the sponsor to learn more.')}</p>
-      <button class="btn primary full" onclick="openSponsor('${esc(s.id)}')">Visit Offer ↗</button>
-      <small class="muted">Sponsored • Opens in a new tab</small>
+      <button class="btn primary full" onclick="openSponsor('${esc(s.id)}')">Sponsored Offer ↗</button>
+      <small class="muted">Product details above • opens the sponsor's affiliate link in a new tab</small>
     </div>`;
   }).join('');
   box.innerHTML = cards || empty;
@@ -403,11 +408,12 @@ async function watchAd(){
     return;
   }
 
-  // Open the real advertiser page (Monetag Direct Link) in a new tab when configured.
+  // Open the ad viewer with the real advertiser page inside it + its own countdown/Skip.
   if (appConfig.adWatchLink) {
     const safe = safeLink(appConfig.adWatchLink);
     if (safe) {
-      const opened = window.open(safe, '_blank', 'noopener');
+      const viewer = '/ad.html?url=' + encodeURIComponent(safe) + '&secs=' + adWatchSeconds;
+      const opened = window.open(viewer, '_blank', 'noopener');
       if (!opened) {
         msg('adMsg', 'Please allow pop-ups for this site to open the ad page, then watch it for 30s.', false);
       }
