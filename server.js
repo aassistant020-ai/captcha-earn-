@@ -547,10 +547,10 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found');
   }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream' });
-  // Inject the owner's ad-network snippet into the ad box without editing source files.
+  // Inject the owner's ad-network snippet into <head> without editing source files.
   if ((url.pathname === '/' || url.pathname === '/index.html') && AD_NETWORK_CODE) {
     try {
-      const html = fs.readFileSync(full, 'utf8').replace('<!--AD_NETWORK_SLOT-->', AD_NETWORK_CODE);
+      const html = fs.readFileSync(full, 'utf8').replace('<!--AD_NETWORK_HEAD-->', AD_NETWORK_CODE);
       return res.end(html);
     } catch {}
   }
