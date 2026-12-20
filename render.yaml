@@ -29,6 +29,7 @@ services:
       - key: AD_NETWORK_CODE
         sync: false
       - key: AD_WATCH_LINK
+        value: https://uplcm.com/4/12533695
         sync: false
       - key: TELEGRAM_BOT_TOKEN
         sync: false
