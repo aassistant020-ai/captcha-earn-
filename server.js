@@ -31,6 +31,7 @@ const ADSENSE_SLOT_ID = process.env.ADSENSE_SLOT_ID || '';
 // Any publisher ad-network snippet (Adsterra, PropellerAds, etc.).
 // Injected into the ad box at serve time. Owner-controlled env value.
 const AD_NETWORK_CODE = process.env.AD_NETWORK_CODE || '';
+const AD_WATCH_SECONDS = Math.max(15, Number(process.env.AD_WATCH_SECONDS || 30));
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const DATA_DIR = path.join(__dirname, 'data');
@@ -59,6 +60,7 @@ function loadDB() {
       tokens: {},       // token -> email
       otps: {},         // email -> {hash,expiresAt,attempts,requestedAt}
       captchas: {},     // id -> {answer,email,used}
+      adWatches: {},    // watchId -> {email,startedAt,minSeconds,claimed}
       transactions: [], // {email,type,amount,detail,at}
       withdrawals: [],  // {id,email,upiId,amount,status,at,decidedAt}
       notifications: [],// owner notifications
@@ -396,10 +398,34 @@ async function handleAPI(req, res, url) {
     return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance });
   }
 
+    // Ad watch start (server timer — do not trust client-side timer only)
+  if (p === '/api/ad/start') {
+    const user = getUserFromReq(req);
+    if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
+    if (!db.adWatches) db.adWatches = {};
+    const minSeconds = AD_WATCH_SECONDS;
+    const token = crypto.randomBytes(8).toString('hex');
+    // keep only recent watches
+    const cutoff = Date.now() - 2 * 60 * 60 * 1000;
+    for (const [k, v] of Object.entries(db.adWatches)) if (!v || v.startedAt < cutoff || v.claimed) delete db.adWatches[k];
+    db.adWatches[token] = { email: user.email, startedAt: Date.now(), minSeconds, claimed: false };
+    saveDB();
+    return sendJSON(res, 200, { ok: true, watchId: token, minSeconds });
+  }
+
   // Ad watch complete
   if (p === '/api/ad/complete') {
     const user = getUserFromReq(req);
     if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
+    if (!db.adWatches) db.adWatches = {};
+    const watch = db.adWatches[String(body.watchId || '')];
+    if (!watch || watch.email !== user.email) return sendJSON(res, 400, { error: 'Please start the ad again.' });
+    if (watch.claimed) return sendJSON(res, 400, { error: 'This ad reward was already claimed.' });
+    const elapsed = (Date.now() - Number(watch.startedAt || 0)) / 1000;
+    if (elapsed < Number(watch.minSeconds || 30) - 1) {
+      return sendJSON(res, 400, { error: `Please keep the ad open for ${Math.ceil(watch.minSeconds - elapsed)} more second(s) before claiming.` });
+    }
+    watch.claimed = true;
     user.ads++; user.games++;
     credit(user, RATES.perAdUser, 'ad', 'Ad watched');
     db.stats.adIncome = round2(db.stats.adIncome + RATES.perAdOwner);

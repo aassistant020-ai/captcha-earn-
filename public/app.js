@@ -369,20 +369,79 @@ async function claimPuzzle(){
 }
 
 // ---------- Ad ----------
-function watchAd(){
+let adWatchId = '';
+let adWatchSeconds = 30;
+let adSecondsLeft = 0;
+let adInterval = null;
+
+function stopAdTimer(resetText) {
+  if (adInterval) { clearInterval(adInterval); adInterval = null; }
+  adTimerRunning = false;
+  const btn = document.getElementById('adBtn');
+  if (btn) { btn.disabled = false; btn.textContent = '▶ Start Watching Ad'; }
+  if (resetText) {
+    const timer = document.getElementById('adTimer');
+    if (timer) timer.textContent = resetText;
+  }
+}
+
+async function watchAd(){
   if (needLogin()) return;
   if (adTimerRunning) return;
   const btn=document.getElementById('adBtn'), claim=document.getElementById('adClaimBtn'), wrap=document.getElementById('adProgressWrap'), bar=document.getElementById('adProgress'), timer=document.getElementById('adTimer');
-  btn.disabled=true; claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false; adTimerRunning=true;
-  let sec=5; bar.style.width='0%'; timer.textContent=`Ad is playing... ${sec} seconds remaining`;
-  const iv=setInterval(()=>{ sec--; bar.style.width=((5-sec)/5*100)+'%';
-    if(sec<=0){ clearInterval(iv); adReady=true; adTimerRunning=false; timer.textContent='✅ Ad finished! You can now claim your site credit.'; claim.classList.remove('hidden'); btn.disabled=false; btn.textContent='▶ Watch Ad Again'; }
-    else timer.textContent=`Ad is playing... ${sec} seconds remaining`;
-  },1000);
+  claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false; msg('adMsg','',true);
+  btn.disabled = true; btn.textContent = '⏳ Starting ad...';
+  try {
+    const start = await api('/api/ad/start', { method: 'POST', body: '{}' });
+    adWatchId = start.watchId;
+    adWatchSeconds = Number(start.minSeconds || 30);
+    adSecondsLeft = adWatchSeconds;
+  } catch (e) {
+    btn.disabled = false; btn.textContent = '▶ Start Watching Ad';
+    msg('adMsg', e.message, false);
+    return;
+  }
+
+  // Real ad display is controlled by the installed ad network (Monetag tag/SW).
+  // We enforce a 30s visible timer on the server + client before credit.
+  adTimerRunning = true;
+  btn.textContent = '👀 Ad is running...';
+  bar.style.width = '0%';
+  timer.textContent = `Sponsored ad running... keep this page open for ${adSecondsLeft}s.`;
+
+  adInterval = setInterval(() => {
+    // Count only while the page is visible so users can't hide it and instantly claim.
+    if (document.hidden) {
+      timer.textContent = `Paused — return to this tab to continue (${adSecondsLeft}s left).`;
+      return;
+    }
+    adSecondsLeft--;
+    const done = Math.max(0, adWatchSeconds - adSecondsLeft);
+    bar.style.width = ((done / adWatchSeconds) * 100) + '%';
+    if (adSecondsLeft <= 0) {
+      clearInterval(adInterval); adInterval = null;
+      adReady = true; adTimerRunning = false;
+      bar.style.width = '100%';
+      timer.textContent = '✅ 30 seconds completed. You can now claim your site credit.';
+      claim.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = '▶ Watch Ad Again';
+    } else {
+      timer.textContent = `Sponsored ad running... keep this page open for ${adSecondsLeft}s.`;
+    }
+  }, 1000);
 }
+
 async function claimAd(){
-  if(!adReady) return;
-  try{ const d=await api('/api/ad/complete',{method:'POST',body:'{}'}); msg('adMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true); document.getElementById('adClaimBtn').classList.add('hidden'); adReady=false; await refreshDashboard(); }
+  if (needLogin()) return;
+  if(!adReady || !adWatchId) { msg('adMsg','Please watch the ad for the full time first.', false); return; }
+  try{
+    const d=await api('/api/ad/complete',{method:'POST',body:JSON.stringify({ watchId: adWatchId })});
+    msg('adMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true);
+    document.getElementById('adClaimBtn').classList.add('hidden');
+    adReady=false; adWatchId=''; adSecondsLeft=0;
+    const bar=document.getElementById('adProgress'); if(bar) bar.style.width='0%';
+    await refreshDashboard();
+  }
   catch(e){ msg('adMsg',e.message,false); }
 }
 
