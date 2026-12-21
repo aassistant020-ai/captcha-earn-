@@ -10,11 +10,24 @@ async function loginAdmin(){
     const d = await r.json();
     if(!r.ok) throw new Error(d.error||'Incorrect password');
     localStorage.setItem('adminPass', adminPass);
-    await loadAdminConfig();
     renderAdmin(d);
   }catch(e){ document.getElementById('adminMsg').textContent=e.message; document.getElementById('adminMsg').className='msg err'; }
 }
 function fmt(n){ return '₹' + Number(n||0).toFixed(2); }
+
+async function saveRealIncome(){
+  const el = document.getElementById('realIncomeInput');
+  const amount = Number((el && el.value) || 0);
+  if (!amount || amount < 0) { alert('Enter the real amount you received.'); return; }
+  try {
+    const r = await fetch('/api/admin/set-income', { method:'POST', headers:{'Content-Type':'application/json','x-admin-password':adminPass}, body: JSON.stringify({ amount }) });
+    const d = await r.json(); if (!r.ok) throw new Error(d.error || 'Could not save');
+    const m = document.getElementById('incomeMsg');
+    if (m) { m.textContent = `✅ Saved. Available payout budget: ${fmt(d.payoutBudget)}`; m.className = 'msg ok'; }
+    await loginAdmin();
+  } catch(e) { const m = document.getElementById('incomeMsg'); if (m) { m.textContent = e.message; m.className = 'msg err'; } }
+}
+
 function renderAdmin(d){
   document.getElementById('adminLogin').classList.add('hidden');
   document.getElementById('adminPanel').classList.remove('hidden');
@@ -27,6 +40,9 @@ function renderAdmin(d){
   stSponsorClicks.textContent=(s.sponsorClicks) || 0;
   stPaid.textContent=fmt(s.paidOut);
   stSponsorPayout.textContent=fmt(s.sponsorPayout || 0);
+  stRealIncome.textContent=fmt(d.ownerRealIncome);
+  stBudget.textContent=fmt(d.payoutBudget);
+  const incomeInput=document.getElementById('realIncomeInput'); if(incomeInput && !incomeInput.value) incomeInput.value=d.ownerRealIncome || 0;
   notifList.innerHTML = d.notifications && d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('en-IN')}</small></div>`).join('') : 'No notifications yet.';
   wdList.innerHTML = d.withdrawals && d.withdrawals.length ? d.withdrawals.map(w=>`
     <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">✉️ ${w.email || w.phone || 'unknown'} • ${new Date(w.at).toLocaleString('en-IN')} • ID: ${w.id}</small></span>
@@ -175,4 +191,4 @@ async function decideClaim(id,status){
   }catch(e){ alert(e.message); }
 }
 
-if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); } else { loadAdminConfig(); }
+if(adminPass){ document.getElementById('adminPass').value=adminPass; loginAdmin(); }

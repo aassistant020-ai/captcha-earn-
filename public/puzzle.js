@@ -29,12 +29,102 @@ function renderHeader() {
 }
 function esc(s){ return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
+// ---- Real ad unlock (one completed ad = one ₹0.05 reward) ----
+let puzzleConfig = { adWatchLink: '', adWatchSeconds: 30, rewardPerAd: 0.05 };
+let pendingUnlock = false;
+let pendingSuccess = null;
+let puzzleAdRunning = false;
+
+async function loadPuzzleData() {
+  try {
+    const cfg = await api('/api/config');
+    puzzleConfig = {
+      adWatchLink: String(cfg.adWatchLink || ''),
+      adWatchSeconds: Math.max(15, Number(cfg.adWatchSeconds) || 30),
+      rewardPerAd: Number(cfg.rewardPerAd) || 0.05,
+    };
+  } catch (e) { /* keep defaults */ }
+  if (token) {
+    try {
+      const d = await api('/api/me');
+      const bal = document.getElementById('puzzleBalance');
+      if (bal) bal.textContent = '₹' + Number(d.user.balance).toFixed(2);
+    } catch (e) { /* login will be handled on the next action */ }
+  }
+}
+
+function safeLink(u){ try { const x=new URL(String(u||'')); return (x.protocol==='http:'||x.protocol==='https:')?x.href:null; } catch { return null; } }
+
+async function watchAdForPuzzle() {
+  if (needLogin()) return;
+  if (puzzleAdRunning) return;
+  if (!pendingUnlock) { msg('puzzleAdMsg', 'Solve a puzzle first, then watch the ad to unlock ₹0.05.', false); return; }
+
+  const btn = document.getElementById('puzzleAdBtn');
+  const timerEl = document.getElementById('puzzleAdTimer');
+
+  // Open the advertiser page inside the click gesture to avoid pop-up blocking.
+  if (puzzleConfig.adWatchLink) {
+    const safe = safeLink(puzzleConfig.adWatchLink);
+    if (safe) {
+      const opened = window.open('/ad.html?url=' + encodeURIComponent(safe) + '&secs=' + puzzleConfig.adWatchSeconds, '_blank', 'noopener');
+      if (!opened) msg('puzzleAdMsg', 'Pop-up was blocked. Allow pop-ups for this site and click again.', false);
+    }
+  }
+
+  puzzleAdRunning = true;
+  btn.disabled = true; btn.textContent = '⏳ Verifying ad...';
+  msg('puzzleAdMsg', '', true);
+  let start;
+  try {
+    start = await api('/api/ad/start', { method: 'POST', body: '{}' });
+  } catch (e) {
+    puzzleAdRunning = false; btn.disabled = false; btn.textContent = '▶ Watch Ad to Unlock ₹0.05';
+    msg('puzzleAdMsg', e.message, false); return;
+  }
+
+  const secs = Number(start.minSeconds || puzzleConfig.adWatchSeconds);
+  let left = secs;
+  if (timerEl) timerEl.textContent = `Ad opened in a new tab. Keep this page open for ${left}s.`;
+  const iv = setInterval(() => {
+    if (document.hidden) { if (timerEl) timerEl.textContent = `Paused — come back (${left}s left).`; return; }
+    left--;
+    if (left <= 0) {
+      clearInterval(iv);
+      if (timerEl) timerEl.textContent = '✅ Ad time complete — verifying...';
+      finishPuzzleAd(start.watchId, btn, timerEl);
+    } else if (timerEl) {
+      timerEl.textContent = `Sponsored ad opened — keep this page open for ${left}s.`;
+    }
+  }, 1000);
+}
+
+async function finishPuzzleAd(watchId, btn, timerEl) {
+  try {
+    const d = await api('/api/ad/complete', { method: 'POST', body: JSON.stringify({ watchId }) });
+    msg('puzzleAdMsg', `🎉 ${d.message} You earned ₹${Number(d.earned).toFixed(2)}. Balance: ₹${Number(d.balance).toFixed(2)}`, true);
+    const bal = document.getElementById('puzzleBalance');
+    if (bal) bal.textContent = '₹' + Number(d.balance).toFixed(2);
+    pendingUnlock = false;
+    if (pendingSuccess) { const fn = pendingSuccess; pendingSuccess = null; fn(); }
+    if (timerEl) timerEl.textContent = 'Watch another ad to unlock another ₹0.05.';
+  } catch (e) {
+    msg('puzzleAdMsg', e.message, false);
+    if (timerEl) timerEl.textContent = 'Ad verification failed. You can try again.';
+  }
+  puzzleAdRunning = false;
+  btn.disabled = false; btn.textContent = '▶ Watch Ad to Unlock ₹0.05';
+}
+
 async function claimPuzzleType(type, msgId, onSuccess) {
   if (needLogin()) return;
+  if (pendingUnlock) { msg(msgId, 'Watch the ad above to unlock your previous reward first.', false); return; }
   try {
-    const d = await api('/api/game/puzzle-complete', { method:'POST', body: JSON.stringify({ type }) });
-    msg(msgId, `🎉 Correct! You earned ₹${Number(d.earned).toFixed(2)}. Balance: ₹${Number(d.balance).toFixed(2)}`, true);
-    if (onSuccess) onSuccess(d);
+    const d = await api('/api/game/puzzle-complete', { method: 'POST', body: JSON.stringify({ type }) });
+    pendingUnlock = true;
+    pendingSuccess = onSuccess;
+    msg(msgId, `✅ ${d.message} Use the Ad Reward button above.`, true);
+    msg('puzzleAdMsg', 'Puzzle solved! Watch the 30-second ad to unlock ₹0.05.', true);
   } catch (e) { msg(msgId, e.message, false); }
 }
 
@@ -47,7 +137,7 @@ function renderSlide() {
   document.getElementById('slideMoves').textContent = 'Moves: ' + slideMoves;
   slideSolved = slide.join(',') === '1,2,3,4,5,6,7,8,0';
   document.getElementById('slideClaimBtn').disabled = !slideSolved;
-  if (slideSolved && slideMoves > 0) msg('slideMsg', '🎉 Puzzle solved! Claim your reward.', true);
+  if (slideSolved && slideMoves > 0) msg('slideMsg', '✅ Puzzle solved! Use the Ad Reward button above.', true);
 }
 function shuffleSlide() {
   slide = [1,2,3,4,5,6,7,8,0]; slideMoves = 0;
@@ -147,7 +237,8 @@ function newOdd(){
   document.getElementById('oddOptions').innerHTML = opts.map(o=>`<button class="btn" onclick="pickOdd('${o.replace(/'/g,"\\'")}')">${esc(o)}</button>`).join('');
   msg('oddMsg','',true);
 }
-function pickOdd(v){ if(v!==oddAnswer) return msg('oddMsg','Wrong pick. Try again.',false); claimPuzzleType('word','oddMsg',()=>newOdd()); }
+function pickOdd(v){ if(v!==oddAnswer) return msg('oddMsg','Wrong pick. Try again.',false); claimPuzzleType('odd','oddMsg',()=>newOdd()); }
 
 renderHeader();
+loadPuzzleData();
 shuffleSlide(); newMath(); newMemory(); newWord(); newSeq(); newOdd();

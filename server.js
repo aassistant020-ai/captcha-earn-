@@ -43,15 +43,15 @@ const DATA_DIR = path.join(__dirname, 'data');
 // Local/Render e normal data/db.json thakbe.
 const DB_FILE = process.env.DB_FILE || (process.env.VERCEL ? '/tmp/captcha-earn-db.json' : path.join(DATA_DIR, 'db.json'));
 
-// ---------- Estimated owner income rates (Rs) ----------
-// These are illustrative only. Actual payout depends on your real AdSense/sponsor revenue.
+// ---------- Reward model (real-money safe) ----------
+// A visitor never gets paid just for visiting or typing a captcha.
+// Every Rs 0.05 reward is unlocked by ONE completed real ad impression.
+// The owner's real income comes from Monetag/AdSense impressions and sponsor commission,
+// never from these numbers. Withdrawals are capped by the real income recorded in admin.
 const RATES = {
-  perVisitOwner: 2.0,      // keu website visit korle owner Rs 2 pabe (sponsor traffic)
-  perGameOwner: 1.2,       // captcha/puzzle khelle owner Rs 1.2, user pabe Rs 0.5
-  perAdOwner: 2.5,         // ad dekhle owner Rs 2.5, user pabe Rs 0.5
-  perGameUser: 0.5,
-  perAdUser: 0.5,
-  minWithdraw: 10,
+  perGameUser: 0.05,   // paid only after the visitor completes a real ad
+  perAdUser: 0.05,     // one real ad impression = one reward
+  minWithdraw: 10,     // 200 rewarded games/ads = Rs 10
 };
 
 // ---------- DB (simple JSON file, hosting e free te cholbe) ----------
@@ -70,7 +70,9 @@ function loadDB() {
       notifications: [],// owner notifications
       sponsors: [],     // {id,title,url,description,image,icon,estimate,commission,active,clicks,lastClickedAt,createdAt}
       sponsorClaims: [],// {id,email,sponsorId,sponsorTitle,expectedCommission,sharePercent,status,at,decidedAt}
-      stats: { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 },
+      pendingRewards: {},// email -> 1 when a game is solved but not yet unlocked by an ad
+      ownerRealIncome: 0,// actual money the owner says they received from ad network/sponsors
+      stats: { visits: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 },
     };
   }
 }
@@ -78,9 +80,17 @@ let db = loadDB();
 // Migrations: sponsor system + phone -> email accounts.
 if (!Array.isArray(db.sponsors)) db.sponsors = [];
 if (!Array.isArray(db.sponsorClaims)) db.sponsorClaims = [];
-if (!db.stats) db.stats = { visits: 0, ownerIncome: 0, visitIncome: 0, gameIncome: 0, adIncome: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 };
+if (!db.stats) db.stats = { visits: 0, sponsorClicks: 0, sponsorPayout: 0, paidOut: 0 };
 if (typeof db.stats.sponsorClicks !== 'number') db.stats.sponsorClicks = 0;
 if (typeof db.stats.sponsorPayout !== 'number') db.stats.sponsorPayout = 0;
+if (typeof db.stats.paidOut !== 'number') db.stats.paidOut = 0;
+if (!db.pendingRewards || typeof db.pendingRewards !== 'object') db.pendingRewards = {};
+if (typeof db.ownerRealIncome !== 'number') db.ownerRealIncome = 0;
+
+// Owner enters the money they actually received. Withdrawals cannot exceed this budget.
+function payoutBudget() {
+  return round2(Math.max(0, (db.ownerRealIncome || 0) - (db.stats.paidOut || 0) - (db.stats.sponsorPayout || 0)));
+}
 
 // Owner's EarnKaro link is seeded on first start (Render Free resets data on deploy).
 // Deleting it in the admin panel is respected for the lifetime of that database.
@@ -247,7 +257,12 @@ function otpConfig() {
     adWatchLink: AD_WATCH_LINK,
     sponsorSharePercent: SPONSOR_SHARE_PERCENT,
     adsense: { enabled: !!(ADSENSE_CLIENT_ID && ADSENSE_SLOT_ID), clientId: ADSENSE_CLIENT_ID, slotId: ADSENSE_SLOT_ID },
-    incomeMode: 'estimated',
+    incomeMode: 'ad-unlocked',
+    rewardPerGame: RATES.perGameUser,
+    rewardPerAd: RATES.perAdUser,
+    adWatchSeconds: AD_WATCH_SECONDS,
+    gameRequiresAd: true,
+    minWithdraw: RATES.minWithdraw,
   };
 }
 
@@ -281,11 +296,9 @@ async function handleAPI(req, res, url) {
   const body = req.method === 'POST' ? await readBody(req) : {};
   const p = url.pathname;
 
-  // Visit track (owner income)
+  // Visit count only — a visit alone never creates money.
   if (p === '/api/track-visit' && req.method === 'POST') {
-    db.stats.visits += 1;
-    db.stats.visitIncome = round2(db.stats.visitIncome + RATES.perVisitOwner);
-    db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perVisitOwner);
+    db.stats.visits = (Number(db.stats.visits) || 0) + 1;
     saveDB();
     return sendJSON(res, 200, { ok: true });
   }
@@ -415,28 +428,36 @@ async function handleAPI(req, res, url) {
     if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
     const rec = db.captchas[body.id];
     if (!rec || rec.used) return sendJSON(res, 400, { error: 'Captcha expired. Get a new one' });
+    if ((Number(db.pendingRewards[user.email]) || 0) > 0) {
+      return sendJSON(res, 400, { error: 'Watch a 30-second ad to unlock your previous Rs 0.05 reward before playing another game.' });
+    }
     rec.used = true;
     if (String(body.answer || '').toUpperCase().trim() !== rec.answer) { saveDB(); return sendJSON(res, 400, { error: 'Wrong captcha. Try again' }); }
     user.captchas++; user.games++;
-    credit(user, RATES.perGameUser, 'captcha', 'Captcha typing complete');
-    db.stats.gameIncome = round2(db.stats.gameIncome + RATES.perGameOwner);
-    db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perGameOwner);
+    db.pendingRewards[user.email] = 1;
     saveDB();
-    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance, message: `Correct! You earned Rs ${RATES.perGameUser}` });
+    return sendJSON(res, 200, {
+      ok: true, needsAd: true, reward: RATES.perGameUser, pending: 1,
+      message: `Correct! Watch a 30-second ad to unlock Rs ${RATES.perGameUser.toFixed(2)}.`,
+    });
   }
 
   // Puzzle complete
   if (p === '/api/game/puzzle-complete') {
     const user = getUserFromReq(req);
     if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
-    const names = { slide:'Slide puzzle', math:'Math puzzle', memory:'Memory match', word:'Word puzzle', sequence:'Number sequence' };
+    const names = { slide:'Slide puzzle', math:'Math puzzle', memory:'Memory match', word:'Word puzzle', sequence:'Number sequence', odd:'Quick pick puzzle' };
     const kind = names[body.type] ? String(body.type) : 'slide';
+    if ((Number(db.pendingRewards[user.email]) || 0) > 0) {
+      return sendJSON(res, 400, { error: 'Watch a 30-second ad to unlock your previous Rs 0.05 reward before playing another puzzle.' });
+    }
     user.games++;
-    credit(user, RATES.perGameUser, 'puzzle', `${names[kind]} complete`);
-    db.stats.gameIncome = round2(db.stats.gameIncome + RATES.perGameOwner);
-    db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perGameOwner);
+    db.pendingRewards[user.email] = 1;
     saveDB();
-    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance, type: kind });
+    return sendJSON(res, 200, {
+      ok: true, needsAd: true, reward: RATES.perGameUser, pending: 1, type: kind,
+      message: `Correct! Watch a 30-second ad to unlock Rs ${RATES.perGameUser.toFixed(2)}.`,
+    });
   }
 
     // Ad watch start (server timer — do not trust client-side timer only)
@@ -467,12 +488,19 @@ async function handleAPI(req, res, url) {
       return sendJSON(res, 400, { error: `Please keep the ad open for ${Math.ceil(watch.minSeconds - elapsed)} more second(s) before claiming.` });
     }
     watch.claimed = true;
-    user.ads++; user.games++;
-    credit(user, RATES.perAdUser, 'ad', 'Ad watched');
-    db.stats.adIncome = round2(db.stats.adIncome + RATES.perAdOwner);
-    db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perAdOwner);
+    user.ads++;
+    // One completed real ad unlocks one pending game reward. If there is no pending
+    // game, the ad itself is still a real impression and earns the same small reward.
+    const pending = Number(db.pendingRewards[user.email]) || 0;
+    const unlockedGame = pending > 0;
+    if (unlockedGame) db.pendingRewards[user.email] = Math.max(0, pending - 1);
+    const reward = unlockedGame ? RATES.perGameUser : RATES.perAdUser;
+    credit(user, reward, unlockedGame ? 'game' : 'ad', unlockedGame ? 'Game reward unlocked by ad' : 'Ad watched');
     saveDB();
-    return sendJSON(res, 200, { ok: true, earned: RATES.perAdUser, balance: user.balance });
+    return sendJSON(res, 200, {
+      ok: true, earned: reward, balance: user.balance, unlockedGame,
+      message: unlockedGame ? 'Ad verified — Rs 0.05 unlocked!' : 'Ad verified — Rs 0.05 credited!',
+    });
   }
 
   // UPI Withdrawal request
@@ -573,6 +601,16 @@ async function handleAPI(req, res, url) {
     return sendJSON(res, 200, { ok: true, claim: c });
   }
 
+  // Owner records the money actually received from the ad network / sponsors.
+  // This is the maximum the owner allows to be paid out to visitors.
+  if (p === '/api/admin/set-income' && req.method === 'POST') {
+    if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
+    const amount = Math.max(0, round2(parseFloat(body.amount) || 0));
+    db.ownerRealIncome = amount;
+    saveDB();
+    return sendJSON(res, 200, { ok: true, ownerRealIncome: amount, payoutBudget: payoutBudget() });
+  }
+
   // ---- Admin ----
   if (p === '/api/admin/telegram-status') {
     if (!isAdmin(req)) return sendJSON(res, 401, { error: 'Incorrect admin password' });
@@ -598,6 +636,9 @@ async function handleAPI(req, res, url) {
     const pending = db.withdrawals.filter(w => w.status === 'pending').length;
     return sendJSON(res, 200, {
       ok: true, rates: RATES, stats: db.stats, ...otpConfig(),
+      ownerRealIncome: db.ownerRealIncome || 0,
+      payoutBudget: payoutBudget(),
+      pendingGameRewards: Object.values(db.pendingRewards).reduce((s,n)=>s+(Number(n)||0),0),
       totalUsers: Object.keys(db.users).length, totalGames: Object.values(db.users).reduce((s,u)=>s+(u.games||0),0),
       pendingWithdrawals: pending,
       sponsors: db.sponsors,
@@ -614,7 +655,13 @@ async function handleAPI(req, res, url) {
     const id = p.split('/').pop();
     const w = db.withdrawals.find(x => x.id === id);
     if (!w) return sendJSON(res, 404, { error: 'Request not found' });
-    if (body.status === 'approved') { w.status = 'approved'; w.decidedAt = new Date().toISOString(); db.stats.paidOut = round2(db.stats.paidOut + w.amount); }
+    if (body.status === 'approved') {
+      const budget = payoutBudget();
+      if (w.amount > budget) {
+        return sendJSON(res, 400, { error: `Payout budget exceeded. You have Rs ${budget.toFixed(2)} available — record the real income you received in the admin panel first.` });
+      }
+      w.status = 'approved'; w.decidedAt = new Date().toISOString(); db.stats.paidOut = round2((db.stats.paidOut || 0) + w.amount);
+    }
     else if (body.status === 'rejected') {
       w.status = 'rejected'; w.decidedAt = new Date().toISOString();
       const u = db.users[w.email]; if (u) u.balance = round2(u.balance + w.amount); // taka fire gelo

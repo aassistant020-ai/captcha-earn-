@@ -36,14 +36,25 @@
     <div class="stat"><small>🔗 Sponsor Clicks</small><b id="stSponsorClicks">0</b></div>
     <div class="stat"><small>✅ Withdrawals Marked Paid</small><b id="stPaid">₹0</b></div>
     <div class="stat"><small>🎁 Sponsor Share Credited</small><b id="stSponsorPayout">₹0</b></div>
+    <div class="stat"><small>💰 Real Income Recorded</small><b id="stRealIncome">₹0</b></div>
+    <div class="stat" style="border-color:#16c78466"><small>🛡️ Available Payout Budget</small><b id="stBudget" style="color:#2ee59d">₹0</b></div>
+  </div>
+
+  <div class="card"><h3>🛡️ Real Income &amp; Payout Cap</h3>
+    <p class="muted">Enter only the money you have <b>actually received</b> in your Monetag/AdSense wallet or from a sponsor's affiliate payout. Visitors cannot be paid more than this amount minus what you already paid out.</p>
+    <div class="row">
+      <input id="realIncomeInput" type="number" min="0" step="0.01" placeholder="Real income received (₹)">
+      <button class="btn primary" onclick="saveRealIncome()">Save Income</button>
+    </div>
+    <p id="incomeMsg" class="msg"></p>
   </div>
 
   <div class="card"><h3>💡 How Your Income Works (Important)</h3>
     <p class="muted" style="line-height:1.8">
-      <b style="color:#fff">You do NOT earn money just because a visitor visits, plays a game, or gets ₹0.5 balance.</b><br>
-      • <b style="color:#2ee59d">Real income #1 (Sponsor/Affiliate):</b> add your own EarnKaro/Amazon/Flipkart/Myntra affiliate links in “Sponsor Links”. When a visitor buys through your link, the store pays <b>you</b> commission. Then you approve the claim and credit 10% share to the visitor.<br>
-      • <b style="color:#2ee59d">Real income #2 (Ads):</b> ad network (Monetag/AdSense etc.) pays you for real ad impressions/clicks — not for your ₹0.5 game reward.<br>
-      • <b style="color:#ffb020">Visitor balance is site credit.</b> If you approve a withdrawal, you pay the user from your real affiliate/ad earnings (or your own pocket if you choose). Do not approve more than you actually earned.
+      <b style="color:#fff">A visit or a solved captcha alone creates zero money.</b> Every visitor reward of ₹0.05 is unlocked only after a real 30-second ad impression.<br>
+      • <b style="color:#2ee59d">Real income #1 (Ads):</b> Monetag/AdSense pays you for real ad impressions and clicks. That money is recorded above.<br>
+      • <b style="color:#2ee59d">Real income #2 (Sponsor/Affiliate):</b> add your own EarnKaro/Amazon/Flipkart/Myntra links in “Sponsor Links”. When a visitor buys through your link, the store pays <b>you</b> commission. Then approve the claim and credit 10% to the visitor.<br>
+      • <b style="color:#ffb020">Visitor balance is site credit.</b> Withdrawals are blocked when they exceed your recorded real income budget. If you choose to pay from your own pocket, increase the recorded income first.
     </p>
   </div>
 

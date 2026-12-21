@@ -5,7 +5,7 @@ let resendTimer = null;
 let captchaId = '', captchaAnswerLocal = '';
 let adReady = false;
 let adTimerRunning = false;
-let appConfig = { adNetwork: false, adWatchLink: '', adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
+let appConfig = { adNetwork: false, adWatchLink: '', adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'ad-unlocked', rewardPerGame: 0.05, rewardPerAd: 0.05, adWatchSeconds: 30, gameRequiresAd: true, minWithdraw: 10 };
 let deferredInstallPrompt = null;
 let sponsorLinks = [];
 
@@ -57,7 +57,12 @@ async function loadConfig() {
           clientId: String((cfg.adsense && cfg.adsense.clientId) || ''),
           slotId: String((cfg.adsense && cfg.adsense.slotId) || '')
         },
-        incomeMode: cfg.incomeMode || 'estimated'
+        incomeMode: cfg.incomeMode || 'ad-unlocked',
+        rewardPerGame: Number(cfg.rewardPerGame) || 0.05,
+        rewardPerAd: Number(cfg.rewardPerAd) || 0.05,
+        adWatchSeconds: Math.max(15, Number(cfg.adWatchSeconds) || 30),
+        gameRequiresAd: cfg.gameRequiresAd !== false,
+        minWithdraw: Number(cfg.minWithdraw) || 10
       };
     }
   } catch (e) {
@@ -350,100 +355,109 @@ async function submitCaptcha() {
   if (!ans) return msg('captchaMsg','Please type the captcha first.',false);
   try {
     const d = await api('/api/captcha/verify', { method:'POST', body: JSON.stringify({ id: captchaId, answer: ans }) });
-    msg('captchaMsg', `🎉 ${d.message} | Balance: ₹${Number(d.balance).toFixed(2)}`, true);
+    const unlock = document.getElementById('captchaUnlockBtn');
+    if (unlock) unlock.classList.remove('hidden');
+    msg('captchaMsg', `✅ ${d.message} Click below — no balance is added until the ad is verified.`, true);
     document.getElementById('captchaInput').value='';
-    await refreshDashboard(); newCaptcha();
+    newCaptcha();
   } catch(e){ msg('captchaMsg', e.message, false); newCaptcha(); }
 }
 
 // Puzzle moved to puzzle.html
 
-// ---------- Ad ----------
+// ---------- Ad: every reward needs one completed real ad impression ----------
 let adWatchId = '';
 let adWatchSeconds = 30;
 let adSecondsLeft = 0;
 let adInterval = null;
 
-function stopAdTimer(resetText) {
+function adEls() {
+  return {
+    btn: document.getElementById('adBtn'),
+    wrap: document.getElementById('adProgressWrap'),
+    bar: document.getElementById('adProgress'),
+    timer: document.getElementById('adTimer')
+  };
+}
+function resetAdUI(text) {
   if (adInterval) { clearInterval(adInterval); adInterval = null; }
-  adTimerRunning = false;
-  const btn = document.getElementById('adBtn');
-  if (btn) { btn.disabled = false; btn.textContent = '▶ Start Watching Ad'; }
-  if (resetText) {
-    const timer = document.getElementById('adTimer');
-    if (timer) timer.textContent = resetText;
-  }
+  adTimerRunning = false; adReady = false; adSecondsLeft = 0;
+  const el = adEls();
+  if (el.btn) { el.btn.disabled = false; el.btn.textContent = '▶ Watch Ad to Earn ₹0.05'; }
+  if (el.bar) el.bar.style.width = '0%';
+  if (el.timer && text) el.timer.textContent = text;
 }
 
 async function watchAd(){
   if (needLogin()) return;
   if (adTimerRunning) return;
-  const btn=document.getElementById('adBtn'), claim=document.getElementById('adClaimBtn'), wrap=document.getElementById('adProgressWrap'), bar=document.getElementById('adProgress'), timer=document.getElementById('adTimer');
-  claim.classList.add('hidden'); wrap.classList.remove('hidden'); adReady=false; msg('adMsg','',true);
-  btn.disabled = true; btn.textContent = '⏳ Starting ad...';
+  const el = adEls();
+  msg('adMsg','',true);
+
+  // Open the real advertiser page FIRST, inside the click gesture, so pop-up blockers
+  // do not stop it. The ad page has its own countdown and Skip button.
+  const secs = appConfig.adWatchSeconds;
+  if (appConfig.adWatchLink) {
+    const safe = safeLink(appConfig.adWatchLink);
+    if (safe) {
+      const opened = window.open('/ad.html?url=' + encodeURIComponent(safe) + '&secs=' + secs, '_blank', 'noopener');
+      if (!opened) msg('adMsg', 'Pop-up was blocked. Allow pop-ups for this site, then click again.', false);
+    }
+  }
+
+  if (el.btn) { el.btn.disabled = true; el.btn.textContent = '⏳ Verifying ad...'; }
+  if (el.wrap) el.wrap.classList.remove('hidden');
+  if (el.bar) el.bar.style.width = '0%';
+
   try {
     const start = await api('/api/ad/start', { method: 'POST', body: '{}' });
     adWatchId = start.watchId;
-    adWatchSeconds = Number(start.minSeconds || 30);
+    adWatchSeconds = Number(start.minSeconds || secs);
     adSecondsLeft = adWatchSeconds;
   } catch (e) {
-    btn.disabled = false; btn.textContent = '▶ Start Watching Ad';
+    resetAdUI('Could not start the ad. Please try again.');
     msg('adMsg', e.message, false);
     return;
   }
 
-  // Open the ad viewer with the real advertiser page inside it + its own countdown/Skip.
-  if (appConfig.adWatchLink) {
-    const safe = safeLink(appConfig.adWatchLink);
-    if (safe) {
-      const viewer = '/ad.html?url=' + encodeURIComponent(safe) + '&secs=' + adWatchSeconds;
-      const opened = window.open(viewer, '_blank', 'noopener');
-      if (!opened) {
-        msg('adMsg', 'Please allow pop-ups for this site to open the ad page, then watch it for 30s.', false);
-      }
-    }
-  }
-
-  // We enforce a 30s visible timer on the server + client before credit.
   adTimerRunning = true;
-  btn.textContent = '👀 Ad is running...';
-  bar.style.width = '0%';
-  timer.textContent = `Sponsored ad opened in a new tab — keep this page open for ${adSecondsLeft}s.`;
+  if (el.btn) el.btn.textContent = '👀 Ad running...';
+  if (el.timer) el.timer.textContent = `Keep this page open for ${adSecondsLeft}s — the ad is open in a new tab.`;
 
   adInterval = setInterval(() => {
-    // Count only while the page is visible so users can't hide it and instantly claim.
     if (document.hidden) {
-      timer.textContent = `Paused — return to this tab to continue (${adSecondsLeft}s left).`;
+      if (el.timer) el.timer.textContent = `Paused — come back to this tab (${adSecondsLeft}s left).`;
       return;
     }
     adSecondsLeft--;
     const done = Math.max(0, adWatchSeconds - adSecondsLeft);
-    bar.style.width = ((done / adWatchSeconds) * 100) + '%';
+    if (el.bar) el.bar.style.width = ((done / adWatchSeconds) * 100) + '%';
     if (adSecondsLeft <= 0) {
       clearInterval(adInterval); adInterval = null;
-      adReady = true; adTimerRunning = false;
-      bar.style.width = '100%';
-      timer.textContent = `✅ ${adWatchSeconds} seconds completed. You can now claim your site credit.`;
-      claim.classList.remove('hidden');
-      btn.disabled = false; btn.textContent = '▶ Watch Ad Again';
-    } else {
-      timer.textContent = `Sponsored ad opened — keep this page open for ${adSecondsLeft}s.`;
+      adTimerRunning = false;
+      if (el.bar) el.bar.style.width = '100%';
+      if (el.timer) el.timer.textContent = '✅ Ad time complete — verifying with the server...';
+      completeAd();
+    } else if (el.timer) {
+      el.timer.textContent = `Sponsored ad opened — keep this page open for ${adSecondsLeft}s.`;
     }
   }, 1000);
 }
 
-async function claimAd(){
-  if (needLogin()) return;
-  if(!adReady || !adWatchId) { msg('adMsg','Please watch the ad for the full time first.', false); return; }
-  try{
-    const d=await api('/api/ad/complete',{method:'POST',body:JSON.stringify({ watchId: adWatchId })});
-    msg('adMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true);
-    document.getElementById('adClaimBtn').classList.add('hidden');
-    adReady=false; adWatchId=''; adSecondsLeft=0;
-    const bar=document.getElementById('adProgress'); if(bar) bar.style.width='0%';
+async function completeAd(){
+  if (!adWatchId) return;
+  try {
+    const d = await api('/api/ad/complete', { method:'POST', body: JSON.stringify({ watchId: adWatchId }) });
+    const unlock = document.getElementById('captchaUnlockBtn');
+    if (unlock) unlock.classList.add('hidden');
+    msg('adMsg', `🎉 ${d.message} You earned ₹${Number(d.earned).toFixed(2)}. Balance: ₹${Number(d.balance).toFixed(2)}`, true);
     await refreshDashboard();
+    resetAdUI(`✅ Done. Watch another ad to earn another ₹${(appConfig.rewardPerAd || 0.05).toFixed(2)}.`);
+  } catch (e) {
+    resetAdUI('Ad verification failed. Please try again.');
+    msg('adMsg', e.message, false);
   }
-  catch(e){ msg('adMsg',e.message,false); }
+  adWatchId = '';
 }
 
 // ---------- Withdraw ----------
