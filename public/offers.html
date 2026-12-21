@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sponsored Offers — CaptchaEarn</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="nav">
+  <div class="logo" style="display:flex;align-items:center;gap:10px;">
+    <img src="logo.svg" alt="CaptchaEarn logo" width="42" height="42" style="border-radius:12px">
+    <span>₹ Captcha<span>Earn</span></span>
+  </div>
+  <nav>
+    <a href="index.html#sponsors">← Back</a>
+    <a href="index.html#withdraw">Withdrawal</a>
+    <a href="index.html#support">Help & Support</a>
+  </nav>
+  <div id="headerAuth" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
+</header>
+
+<section style="max-width:1100px;margin:auto;padding:28px 20px 10px">
+  <div class="badge">🛍️ Sponsored Offers • Earn 10% Share</div>
+  <h1 style="font-size:clamp(30px,6vw,48px);margin:14px 0 8px">Shop & <span style="color:#ffb020">Earn Rewards</span></h1>
+  <p class="muted" style="max-width:760px">Click a store offer below (Flipkart, Amazon, Myntra etc.). You will be redirected to the official store/app link. If you buy a product through that link, submit a purchase claim and get <b style="color:#fff">10% of the owner's actual commission</b> after confirmation.</p>
+  <p id="pageMsg" class="msg"></p>
+</section>
+
+<section style="max-width:1100px;margin:auto;padding:0 20px 40px">
+  <div id="offerList" class="games-grid">
+    <p class="muted center" style="grid-column:1/-1">Loading offers...</p>
+  </div>
+  <p id="offerMsg" class="msg"></p>
+  <div class="card" style="max-width:860px">
+    <h3>How it works</h3>
+    <div class="steps" style="margin:10px 0 0">
+      <div class="step"><span>1</span><h3>Open Offer</h3><p>Click Flipkart/Amazon/Myntra offer button.</p></div>
+      <div class="step"><span>2</span><h3>Buy Product</h3><p>Buy through the redirected affiliate link.</p></div>
+      <div class="step"><span>3</span><h3>Claim 10%</h3><p>Come back and click “I Purchased”.</p></div>
+      <div class="step"><span>4</span><h3>Get Paid</h3><p>Owner verifies commission and credits 10% to your balance.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer><p><b>₹ CaptchaEarn</b> — Shop through offers, earn rewards.</p></footer>
+<script src="offers.js"></script>
+</body>
+</html>
