@@ -24,32 +24,30 @@
 </section>
 
 <section id="adminPanel" class="hidden" style="max-width:1100px">
-  <h2 class="section-title">💰 Owner Income Dashboard</h2>
-  <p class="center muted">Track visits, game activity, ad views, and withdrawal requests. These numbers are <b>estimated model earnings</b>; real payouts come from your connected AdSense/sponsor revenue.</p>
-  <p class="center" id="adsenseStatusLine" style="margin-top:8px;font-weight:700;color:#ffb020">Checking AdSense connection...</p>
+  <h2 class="section-title">Owner Admin Panel</h2>
+  <p class="center muted">Manage withdrawals, sponsor offers, and purchase claims.</p>
+
   <div class="admin-grid">
-    <div class="stat"><small>👥 Total Visits</small><b id="stVisits">0</b><small>× ₹2 / visit (estimated)</small></div>
-    <div class="stat"><small>🎮 Total Games</small><b id="stGames">0</b><small>× ₹1.2 owner income (estimated)</small></div>
+    <div class="stat"><small>👥 Total Visits</small><b id="stVisits">0</b></div>
     <div class="stat"><small>📱 Total Users</small><b id="stUsers">0</b></div>
+    <div class="stat"><small>🎮 Total Games Played</small><b id="stGames">0</b></div>
     <div class="stat"><small>💸 Pending Withdrawals</small><b id="stPending">0</b></div>
-    <div class="stat"><small>🏦 Visit Income (Estimated)</small><b id="stVisitIncome">₹0</b></div>
-    <div class="stat"><small>🎮 Game Income (Estimated)</small><b id="stGameIncome">₹0</b></div>
-    <div class="stat"><small>📺 Ad Income (Estimated)</small><b id="stAdIncome">₹0</b></div>
-    <div class="stat" style="border-color:#ffb02066"><small>💰 TOTAL OWNER INCOME (ESTIMATED)</small><b id="stTotal" style="color:#ffb020">₹0</b></div>
-    <div class="stat"><small>✅ Paid to Users</small><b id="stPaid">₹0</b></div>
+    <div class="stat"><small>🛒 Pending Purchase Claims</small><b id="stPendingClaims">0</b></div>
     <div class="stat"><small>🔗 Sponsor Clicks</small><b id="stSponsorClicks">0</b></div>
-    <div class="stat"><small>🔗 Sponsor Est. Income</small><b id="stSponsorIncome">₹0</b></div>
-    <div class="stat"><small>🎁 Sponsor Share Paid to Users</small><b id="stSponsorPayout">₹0</b></div>
+    <div class="stat"><small>✅ Withdrawals Marked Paid</small><b id="stPaid">₹0</b></div>
+    <div class="stat"><small>🎁 Sponsor Share Credited</small><b id="stSponsorPayout">₹0</b></div>
   </div>
 
-  <div class="card"><h3>🔔 Notifications (Withdrawal requests will appear here)</h3><div id="notifList" class="muted">No notifications yet.</div>
-    <hr style="border-color:#ffffff18;margin:16px 0">
-    <h3>✈️ Telegram Notifications</h3>
-    <p class="muted" id="tgStatus">Checking status...</p>
-    <button class="btn primary" onclick="testTelegram()">✈️ Send Test Message</button>
-    <p id="tgMsg" class="msg"></p>
-    <p class="muted">Setup: In Telegram, message <b>@BotFather</b> → /newbot → get the token → send a message to your bot → get the chat ID → set <code>TELEGRAM_BOT_TOKEN</code> and <code>TELEGRAM_CHAT_ID</code> in your hosting environment variables. See <code>DEPLOY-BN.md</code> for full steps.</p>
+  <div class="card"><h3>💡 How Your Income Works (Important)</h3>
+    <p class="muted" style="line-height:1.8">
+      <b style="color:#fff">You do NOT earn money just because a visitor visits, plays a game, or gets ₹0.5 balance.</b><br>
+      • <b style="color:#2ee59d">Real income #1 (Sponsor/Affiliate):</b> add your own EarnKaro/Amazon/Flipkart/Myntra affiliate links in “Sponsor Links”. When a visitor buys through your link, the store pays <b>you</b> commission. Then you approve the claim and credit 10% share to the visitor.<br>
+      • <b style="color:#2ee59d">Real income #2 (Ads):</b> ad network (Monetag/AdSense etc.) pays you for real ad impressions/clicks — not for your ₹0.5 game reward.<br>
+      • <b style="color:#ffb020">Visitor balance is site credit.</b> If you approve a withdrawal, you pay the user from your real affiliate/ad earnings (or your own pocket if you choose). Do not approve more than you actually earned.
+    </p>
   </div>
+
+  <div class="card"><h3>🔔 Notifications</h3><div id="notifList" class="muted">No notifications yet.</div></div>
 
   <div class="card"><h3>💸 UPI Withdrawal Requests</h3>
     <p class="muted">Approving marks a request as "paid" (send the money from your UPI app). Rejecting returns the amount to the user's balance.</p>
@@ -83,14 +81,7 @@
     <div id="purchaseClaimList" class="muted">Loading...</div>
   </div>
 
-  <div class="card"><h3>ℹ️ Income Model (Estimated)</h3>
-    <table><tr><th>Source</th><th>Owner Earns (Estimated)</th><th>User Earns</th></tr>
-    <tr><td>Website visit</td><td>₹2.0</td><td>—</td></tr>
-    <tr><td>Captcha / Puzzle game</td><td>₹1.2</td><td>₹0.5</td></tr>
-    <tr><td>Ad view</td><td>₹2.5</td><td>₹0.5</td></tr>
-    <tr><td>🔗 Sponsor click</td><td>Your own rate (set per link)</td><td>—</td></tr></table>
-    <p class="muted" style="margin-top:10px">Real revenue comes from an ad network (such as Google AdSense) or from a sponsor's own affiliate program. The figures shown here are an estimated model only — rates can be adjusted in <code>server.js</code> under <code>RATES</code>. Sponsor commission is paid by the sponsor company, not by this website.</p>
-  </div>
+
 </section>
 <script src="admin.js"></script>
 </body></html>

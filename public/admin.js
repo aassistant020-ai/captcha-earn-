@@ -1,39 +1,7 @@
 
 let adminPass = localStorage.getItem('adminPass') || '';
-let adminConfig = { adsense: { enabled: false, clientId: '', slotId: '' }, incomeMode: 'estimated' };
 
 function logoutAdmin(){ localStorage.removeItem('adminPass'); location.reload(); }
-
-async function loadAdminConfig(){
-  try{
-    const r = await fetch('/api/config');
-    const d = await r.json();
-    if(r.ok && d && typeof d === 'object'){
-      adminConfig = {
-        adsense: {
-          enabled: !!(d.adsense && d.adsense.enabled),
-          clientId: String((d.adsense && d.adsense.clientId) || ''),
-          slotId: String((d.adsense && d.adsense.slotId) || '')
-        },
-        incomeMode: d.incomeMode || 'estimated'
-      };
-    }
-  }catch(e){ /* keep defaults */ }
-  renderAdsenseStatus();
-}
-
-function renderAdsenseStatus(){
-  const el = document.getElementById('adsenseStatusLine');
-  if(!el) return;
-  const enabled = adminConfig.adsense && adminConfig.adsense.enabled;
-  if(enabled){
-    el.textContent = 'AdSense connected. Real payouts depend on your actual AdSense/sponsor revenue; dashboard totals below are still estimated model values.';
-    el.style.color = '#2ee59d';
-  } else {
-    el.textContent = 'AdSense not connected. Showing demo/estimated model earnings only; connect AdSense to earn real ad revenue.';
-    el.style.color = '#ffb020';
-  }
-}
 
 async function loginAdmin(){
   adminPass = document.getElementById('adminPass').value;
@@ -50,23 +18,24 @@ function fmt(n){ return '₹' + Number(n||0).toFixed(2); }
 function renderAdmin(d){
   document.getElementById('adminLogin').classList.add('hidden');
   document.getElementById('adminPanel').classList.remove('hidden');
-  const s=d.stats;
-  stVisits.textContent=s.visits; stGames.textContent=d.totalGames; stUsers.textContent=d.totalUsers; stPending.textContent=d.pendingWithdrawals;
-  stVisitIncome.textContent=fmt(s.visitIncome); stGameIncome.textContent=fmt(s.gameIncome); stAdIncome.textContent=fmt(s.adIncome);
-  stTotal.textContent=fmt(s.ownerIncome); stPaid.textContent=fmt(s.paidOut);
-  notifList.innerHTML = d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('en-IN')}</small></div>`).join('') : 'No notifications yet.';
-  wdList.innerHTML = d.withdrawals.length ? d.withdrawals.map(w=>`
+  const s=d.stats || {};
+  stVisits.textContent=s.visits || 0;
+  stGames.textContent=d.totalGames || 0;
+  stUsers.textContent=d.totalUsers || 0;
+  stPending.textContent=d.pendingWithdrawals || 0;
+  stPendingClaims.textContent=(d.sponsorClaims || []).filter(c=>c.status==='pending').length;
+  stSponsorClicks.textContent=(s.sponsorClicks) || 0;
+  stPaid.textContent=fmt(s.paidOut);
+  stSponsorPayout.textContent=fmt(s.sponsorPayout || 0);
+  notifList.innerHTML = d.notifications && d.notifications.length ? d.notifications.map(n=>`<div class="notif"><b>${n.title}</b><br>${n.msg}<br><small class="muted">${new Date(n.at).toLocaleString('en-IN')}</small></div>`).join('') : 'No notifications yet.';
+  wdList.innerHTML = d.withdrawals && d.withdrawals.length ? d.withdrawals.map(w=>`
     <div class="wd-item"><span><b>₹${Number(w.amount).toFixed(2)}</b> → ${w.upiId}<br><small class="muted">✉️ ${w.email || w.phone || 'unknown'} • ${new Date(w.at).toLocaleString('en-IN')} • ID: ${w.id}</small></span>
     <span><span class="status ${w.status}">${w.status}</span>
     ${w.status==='pending'?`<button class="btn small" style="background:#16c784;color:#04150c" onclick="decide('${w.id}','approved')">✅ Approve (Mark Paid)</button> <button class="btn small" style="background:#ff6b6b" onclick="decide('${w.id}','rejected')">❌ Reject</button>`:''}
     </span></div>`).join('') : '<p class="muted">No withdrawal requests yet.</p>';
-  userList.innerHTML = d.users.length ? d.users.map(u=>`<div class="tx-item"><span>✉️ ${u.email || u.phone || 'unknown'} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
-  stSponsorClicks.textContent = (d.stats && d.stats.sponsorClicks) || 0;
-  stSponsorIncome.textContent = fmt(d.sponsorEstimate || 0);
-  stSponsorPayout.textContent = fmt((d.stats && d.stats.sponsorPayout) || 0);
+  userList.innerHTML = d.users && d.users.length ? d.users.map(u=>`<div class="tx-item"><span>✉️ ${u.email || u.phone || 'unknown'} ${u.name?('• '+u.name):''}<br><small class="muted">Games: ${u.games||0} • Captchas: ${u.captchas||0} • Ads: ${u.ads||0}</small></span><b>${fmt(u.balance)}</b></div>`).join('') : '<p class="muted">No users yet.</p>';
   renderSponsorAdmin(d.sponsors || []);
   renderPurchaseClaims(d.sponsorClaims || [], d.sponsorSharePercent || 10);
-  checkTelegramStatus();
 }
 async function testTelegram(){
   const el=document.getElementById('tgMsg'); el.textContent='Sending...'; el.className='msg';
