@@ -12,7 +12,7 @@ try {
 }
 
 // ---- CaptchaEarn PWA service worker ----
-const CACHE_NAME = 'captcha-earn-v11';
+const CACHE_NAME = 'captcha-earn-v12';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
@@ -25,7 +25,10 @@ const SHELL_ASSETS = [
   '/app.js',
   '/admin.js',
   '/logo.svg',
-  '/manifest.json'
+  '/manifest.json',
+  '/terms.html',
+  '/privacy.html',
+  '/contact.html'
 ];
 
 self.addEventListener('install', (event) => {

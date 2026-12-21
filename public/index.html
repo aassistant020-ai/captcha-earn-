@@ -62,6 +62,7 @@
     <button id="resendBtn" class="btn small" onclick="resendOTP()">Resend code</button>
     <p id="demoOtp" class="demo-otp"></p>
   </div>
+  <p class="muted" style="font-size:13px;margin-top:10px">By continuing, you agree to our <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
   <p id="loginMsg" class="msg"></p>
 </section>
 
@@ -138,12 +139,12 @@
     <div class="game-card">
       <div class="game-icon">🛍️</div>
       <h3>Sponsored Offers</h3>
-      <p>Open Flipkart, Amazon, Myntra and more offers. Buy through the affiliate link and claim your 10% commission share after owner confirmation.</p>
+      <p>Open the partner store offers currently listed. Buy through the affiliate link and claim 10% of the owner's actual commission (not 10% of your order value) after owner confirmation.</p>
       <div class="earn-tag">Shop & Earn</div>
       <div style="text-align:left;margin:12px 0;color:var(--muted);font-size:14px;line-height:1.7">
         <div>✅ Open a store offer</div>
         <div>✅ Buy a product through our link</div>
-        <div>✅ Claim 10% share (owner confirms)</div>
+        <div>✅ Claim 10% of the owner's commission (owner confirms)</div>
       </div>
       <a class="btn primary full" href="offers.html" style="display:block;text-decoration:none;text-align:center">Open Sponsored Offers →</a>
     </div>
@@ -176,7 +177,8 @@
 <section id="withdraw" class="card center-card">
   <h2>💸 UPI Withdrawal</h2>
   <p class="muted">Once you have at least ₹10, you can request a withdrawal using your UPI ID. The owner will be notified and, after approval, the payment will be sent to your UPI account.</p>
-  <div id="withdrawForm">
+  <p id="withdrawLoginNote" class="muted">Please log in first to request a withdrawal.</p>
+  <div id="withdrawForm" class="hidden">
     <input id="upiInput" type="text" placeholder="Your UPI ID (e.g., name@okhdfcbank)">
     <input id="amountInput" type="number" min="10" step="0.5" placeholder="Amount (min ₹10)">
     <button class="btn primary" onclick="requestWithdraw()">Submit Withdrawal Request →</button>
@@ -202,6 +204,7 @@
 
 <footer>
   <p><b>₹ CaptchaEarn</b> — Play games, earn rewards.</p>
+  <div class="footer-links"><a href="terms.html">Terms</a><a href="privacy.html">Privacy</a><a href="contact.html">Contact</a></div>
   <p class="muted">© 2026 CaptchaEarn</p>
 </footer>
 

@@ -167,7 +167,7 @@ function notify(title, msg) {
 }
 
 // ---------- Helpers ----------
-const MIME = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'application/javascript', '.json':'application/json', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon' };
+const MIME = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'application/javascript', '.json':'application/json', '.png':'image/png', '.svg':'image/svg+xml', '.ico':'image/x-icon', '.txt':'text/plain; charset=utf-8', '.xml':'application/xml; charset=utf-8' };
 function sendJSON(res, code, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*' });
@@ -720,6 +720,11 @@ const server = http.createServer(async (req, res) => {
   let filePath = url.pathname === '/' ? '/index.html' : url.pathname;
   const full = path.join(PUBLIC_DIR, path.normalize(filePath));
   if (!full.startsWith(PUBLIC_DIR) || !fs.existsSync(full) || fs.statSync(full).isDirectory()) {
+    const notFound = path.join(PUBLIC_DIR, '404.html');
+    if (fs.existsSync(notFound)) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(fs.readFileSync(notFound, 'utf8'));
+    }
     res.writeHead(404, { 'Content-Type': 'text/plain' }); return res.end('Not found');
   }
   res.writeHead(200, { 'Content-Type': MIME[path.extname(full)] || 'application/octet-stream' });

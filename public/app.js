@@ -267,7 +267,7 @@ function isStandalone() {
 
 async function handleInstallClick() {
   const statusEl = document.getElementById('installStatus');
-  const setStatus = (text, ok) => { if (statusEl) { statusEl.textContent = text; statusEl.className = 'msg ' + (ok ? 'ok' : ''); statusEl.style.minHeight = '0'; } };
+  const setStatus = (text, ok) => { if (statusEl) { statusEl.textContent = text; statusEl.className = 'msg ' + (ok ? 'ok' : 'err'); statusEl.style.minHeight = '0'; clearTimeout(statusEl._hideTimer); statusEl._hideTimer = setTimeout(() => { statusEl.textContent = ''; }, 7000); } };
 
   if (isStandalone()) { setStatus('The app is already installed.', true); return; }
   if (deferredInstallPrompt) {
@@ -290,7 +290,14 @@ async function handleInstallClick() {
   setStatus('Install is not available in this browser right now. Use your browser menu to install/add to home screen if supported.', false);
 }
 
+function renderWithdrawVisibility() {
+  const form = document.getElementById('withdrawForm');
+  const note = document.getElementById('withdrawLoginNote');
+  if (form) form.classList.toggle('hidden', !token);
+  if (note) note.classList.toggle('hidden', !!token);
+}
 function renderHeader() {
+  renderWithdrawVisibility();
   const el = document.getElementById('headerAuth');
   if (!el) return;
   const installed = isStandalone();
@@ -300,7 +307,7 @@ function renderHeader() {
     ? `<b>${currentEmail ? '✉️ ' + currentEmail : ''}</b> <button class="btn small" onclick="logout()">Logout</button>`
     : `<button class="btn primary small" onclick="scrollToId('loginBox')">Log In / Sign Up</button>`;
   const installHtml = showInstall ? `<button id="installBtn" class="btn small" onclick="handleInstallClick()">${installLabel}</button>` : '';
-  const statusHtml = showInstall ? `<span id="installStatus" class="muted" style="font-size:12px"></span>` : '';
+  const statusHtml = showInstall ? `<span id="installStatus" class="muted" style="font-size:12px" role="status"></span>` : '';
   el.innerHTML = `${installHtml}${authHtml}${statusHtml}`;
 }
 
