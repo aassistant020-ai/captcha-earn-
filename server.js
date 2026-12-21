@@ -5,7 +5,12 @@ const crypto = require('crypto');
 const nodemailer = require('nodemailer');
 
 const PORT = process.env.PORT || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+// Fail closed: there is no default admin password. Set a strong, unique
+// ADMIN_PASSWORD in the hosting environment before using the admin panel.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+if (!ADMIN_PASSWORD || ADMIN_PASSWORD === 'admin123') {
+  console.warn('WARNING: ADMIN_PASSWORD is not set to a strong unique value; admin access is disabled.');
+}
 
 // ---------- Email OTP (free + secure) ----------
 // Demo mode: no provider configured -> OTP is shown on screen for local testing.
@@ -22,7 +27,8 @@ const SMTP_PASS = process.env.SMTP_PASS || '';
 const SMTP_FROM = process.env.SMTP_FROM || SMTP_USER;
 const EMAIL_LIVE = !!(BREVO_API_KEY || (SMTP_USER && SMTP_PASS));
 // Codes are stored as HMAC hashes, never as plain text.
-const OTP_SECRET = process.env.OTP_SECRET || process.env.ADMIN_PASSWORD || 'captcha-earn-otp-secret';
+const OTP_SECRET = process.env.OTP_SECRET || crypto.randomBytes(32).toString('hex');
+const ALLOW_DEMO_OTP = process.env.ALLOW_DEMO_OTP === 'true';
 
 // ---------- Monetisation ----------
 // Real money comes from ad networks/sponsors. The rates below are ONLY an estimate model.
@@ -179,7 +185,26 @@ function getUserFromReq(req) {
   const email = db.tokens[token];
   return email ? db.users[email] : null;
 }
-function isAdmin(req) { return (req.headers['x-admin-password'] || '') === ADMIN_PASSWORD; }
+const adminAttempts = new Map(); // ip -> {count, lockedUntil}
+function isAdmin(req) {
+  if (!ADMIN_PASSWORD || ADMIN_PASSWORD === 'admin123') return false;
+  const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown').split(',')[0].trim();
+  const now = Date.now();
+  const rec = adminAttempts.get(ip);
+  if (rec && rec.lockedUntil > now) return false;
+  const ok = hashEqual(req.headers['x-admin-password'] || '', ADMIN_PASSWORD);
+  if (ok) {
+    adminAttempts.delete(ip);
+    return true;
+  }
+  const next = rec && rec.lockedUntil <= now ? { count: rec.count + 1, lockedUntil: 0 } : { count: 1, lockedUntil: 0 };
+  if (next.count >= 5) {
+    next.lockedUntil = now + 15 * 60 * 1000;
+    next.count = 0;
+  }
+  adminAttempts.set(ip, next);
+  return false;
+}
 function credit(user, amount, type, detail) {
   user.balance = round2((user.balance || 0) + amount);
   db.transactions.unshift({ email: user.email, type, amount, detail, at: new Date().toISOString() });
@@ -369,7 +394,11 @@ async function handleAPI(req, res, url) {
       return sendJSON(res, 200, { ok: true, message: 'A login code has been sent to your email', emailOtp: true });
     }
 
-    // Demo mode (no SMTP credentials) — code is shown on screen for local testing.
+    if (!ALLOW_DEMO_OTP) {
+      return sendJSON(res, 503, { error: 'Email login is not configured yet. Please try again later.' });
+    }
+    // Demo mode is opt-in only (ALLOW_DEMO_OTP=true) for local testing.
+    // Never enable it on the live site: anyone could log in as any email.
     db.otps[email] = rec;
     saveDB();
     console.log(`[Demo OTP] ${email} -> ${code}`);
