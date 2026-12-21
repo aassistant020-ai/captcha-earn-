@@ -31,9 +31,10 @@
       <span id="timer" class="timer">30</span>
       <span style="font-size:12px;color:#a9b0d0">sec</span>
     </div>
+    <a id="openAd" class="skip" style="background:#8b7bff;color:#fff;text-decoration:none" target="_blank" rel="noopener" href="#">Open Ad ↗</a>
     <button id="skipBtn" class="skip" disabled onclick="finish()">Skip Ad</button>
   </div>
-  <div class="note" id="note">Sponsored ad is loading. You can skip after the countdown ends.</div>
+  <div class="note" id="note">Ad loading. Some advertisers show an image or landing page instead of a video — that is normal. Blank page? Use “Open Ad ↗”. Skip unlocks after the countdown.</div>
 </div>
 <iframe id="adframe" class="adframe" title="Sponsored advertisement" referrerpolicy="no-referrer"></iframe>
 <script>
@@ -44,11 +45,14 @@ const timerEl = document.getElementById('timer');
 const skipBtn = document.getElementById('skipBtn');
 const note = document.getElementById('note');
 
+const openAd = document.getElementById('openAd');
 if (!/^https?:\/\//i.test(url)) {
   document.getElementById('adframe').style.display = 'none';
+  if (openAd) openAd.style.display = 'none';
   note.innerHTML = '<div class="fallback">No ad URL configured. <a href="/">Return to CaptchaEarn</a></div>';
 } else {
   document.getElementById('adframe').src = url;
+  if (openAd) openAd.href = url;
 }
 
 let left = secs;

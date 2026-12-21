@@ -86,15 +86,14 @@
     <div class="game-card">
       <div class="game-icon">🔤</div>
       <h3>Captcha Typing</h3>
-      <p>Type the characters shown in the image exactly as displayed.</p>
+      <p>Type the characters exactly as shown. The Submit button solves it and starts the 30s ad in one click.</p>
       <div class="earn-tag">+ ₹0.05 / game</div>
       <canvas id="captchaCanvas" width="260" height="80"></canvas>
       <div class="row">
         <input id="captchaInput" placeholder="Type the captcha text" autocomplete="off">
         <button class="btn small" onclick="newCaptcha()" title="New captcha">↻</button>
       </div>
-      <button class="btn primary full" onclick="submitCaptcha()">Submit Captcha ✓</button>
-      <button id="captchaUnlockBtn" class="btn success full hidden" onclick="watchAd()">🎬 Watch 30s Ad to Unlock ₹0.05</button>
+      <button id="captchaSubmitBtn" class="btn primary full" onclick="submitCaptcha()">Submit Captcha (Ad) → ₹0.05</button>
       <p id="captchaMsg" class="msg"></p>
     </div>
 
