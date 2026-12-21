@@ -429,12 +429,14 @@ async function handleAPI(req, res, url) {
   if (p === '/api/game/puzzle-complete') {
     const user = getUserFromReq(req);
     if (!user) return sendJSON(res, 401, { error: 'Please log in first' });
+    const names = { slide:'Slide puzzle', math:'Math puzzle', memory:'Memory match', word:'Word puzzle', sequence:'Number sequence' };
+    const kind = names[body.type] ? String(body.type) : 'slide';
     user.games++;
-    credit(user, RATES.perGameUser, 'puzzle', 'Puzzle solve complete');
+    credit(user, RATES.perGameUser, 'puzzle', `${names[kind]} complete`);
     db.stats.gameIncome = round2(db.stats.gameIncome + RATES.perGameOwner);
     db.stats.ownerIncome = round2(db.stats.ownerIncome + RATES.perGameOwner);
     saveDB();
-    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance });
+    return sendJSON(res, 200, { ok: true, earned: RATES.perGameUser, balance: user.balance, type: kind });
   }
 
     // Ad watch start (server timer — do not trust client-side timer only)

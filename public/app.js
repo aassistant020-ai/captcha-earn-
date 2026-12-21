@@ -356,36 +356,7 @@ async function submitCaptcha() {
   } catch(e){ msg('captchaMsg', e.message, false); newCaptcha(); }
 }
 
-// ---------- Puzzle (3x3 sliding) ----------
-let puzzle = [], puzzleMoves = 0, puzzleSolved = false;
-function renderPuzzle() {
-  const board = document.getElementById('puzzleBoard');
-  board.innerHTML = puzzle.map((n,i)=> n===0
-    ? `<div class="tile empty"></div>`
-    : `<button class="tile" onclick="moveTile(${i})">${n}</button>`).join('');
-  document.getElementById('puzzleMoves').textContent = 'Moves: ' + puzzleMoves;
-  puzzleSolved = puzzle.join(',') === '1,2,3,4,5,6,7,8,0';
-  document.getElementById('puzzleClaimBtn').disabled = !puzzleSolved;
-  if (puzzleSolved && puzzleMoves>0) msg('puzzleMsg','🎉 Puzzle solved! Claim your ₹0.5 reward.',true);
-}
-function shufflePuzzle() {
-  puzzle = [1,2,3,4,5,6,7,8,0]; puzzleMoves = 0;
-  for (let s=0;s<60;s++){ const empty=puzzle.indexOf(0); const opts=neighbors(empty); const pick=opts[Math.floor(Math.random()*opts.length)]; [puzzle[empty],puzzle[pick]]=[puzzle[pick],puzzle[empty]]; }
-  if (puzzle.join(',')==='1,2,3,4,5,6,7,8,0') shufflePuzzle();
-  renderPuzzle();
-}
-function neighbors(i){ const r=Math.floor(i/3),c=i%3,out=[]; if(r>0)out.push(i-3); if(r<2)out.push(i+3); if(c>0)out.push(i-1); if(c<2)out.push(i+1); return out; }
-function moveTile(i){
-  const empty=puzzle.indexOf(0);
-  if(!neighbors(empty).includes(i)) return;
-  [puzzle[empty],puzzle[i]]=[puzzle[i],puzzle[empty]]; puzzleMoves++; renderPuzzle();
-}
-async function claimPuzzle(){
-  if (needLogin()) return;
-  if(!puzzleSolved) return;
-  try{ const d=await api('/api/game/puzzle-complete',{method:'POST',body:'{}'}); msg('puzzleMsg',`🎉 You earned ₹${Number(d.earned).toFixed(2)}! Balance: ₹${Number(d.balance).toFixed(2)}`,true); await refreshDashboard(); shufflePuzzle(); }
-  catch(e){ msg('puzzleMsg',e.message,false); }
-}
+// Puzzle moved to puzzle.html
 
 // ---------- Ad ----------
 let adWatchId = '';
@@ -503,7 +474,6 @@ function sendSupportMessage() {
 setupInstallPrompt();
 registerServiceWorker();
 renderHeader();
-shufflePuzzle();
 loadConfig();
 loadSponsors();
 if (token) {

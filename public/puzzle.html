@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Puzzle Games — CaptchaEarn</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+<body>
+<header class="nav">
+  <div class="logo" style="display:flex;align-items:center;gap:10px;">
+    <img src="logo.svg" alt="CaptchaEarn logo" width="42" height="42" style="border-radius:12px">
+    <span>₹ Captcha<span>Earn</span></span>
+  </div>
+  <nav>
+    <a href="index.html#games">← Back to Games</a>
+    <a href="index.html#withdraw">Withdraw</a>
+    <a href="index.html#support">Help & Support</a>
+  </nav>
+  <div id="headerAuth" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"></div>
+</header>
+
+<section style="max-width:1100px;margin:auto;padding:28px 20px">
+  <div class="badge">🧩 Puzzle Zone • ₹0.5 Per Solved Puzzle</div>
+  <h1 style="font-size:clamp(30px,6vw,48px);margin:14px 0 8px">Solve Puzzles, <span style="color:#ffb020">Earn Money</span></h1>
+  <p class="muted" style="max-width:760px">Choose any puzzle below, solve it, and claim your reward. Each solved puzzle gives <b style="color:#fff">₹0.5</b> estimated site credit. You must be logged in.</p>
+  <p id="pageMsg" class="msg"></p>
+</section>
+
+<section style="max-width:1100px;margin:auto;padding:0 20px 40px">
+  <div class="games-grid">
+    <!-- Slide -->
+    <div class="game-card">
+      <div class="game-icon">🔢</div>
+      <h3>Slide Puzzle</h3>
+      <p>Arrange numbers 1–8 by sliding tiles into the empty space.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <div id="slideBoard" class="puzzle"></div>
+      <div class="row"><button class="btn small" onclick="shuffleSlide()">🔀 Shuffle</button><span id="slideMoves" class="muted">Moves: 0</span></div>
+      <button id="slideClaimBtn" class="btn primary full" disabled onclick="claimSlide()">Claim ₹0.5</button>
+      <p id="slideMsg" class="msg"></p>
+    </div>
+
+    <!-- Math -->
+    <div class="game-card">
+      <div class="game-icon">➕</div>
+      <h3>Math Puzzle</h3>
+      <p>Solve the math question correctly.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <div style="font-size:34px;font-weight:900;margin:18px 0" id="mathQ">Loading...</div>
+      <input id="mathAns" type="number" placeholder="Your answer">
+      <div class="row"><button class="btn primary full" onclick="checkMath()">Submit Answer</button><button class="btn small" onclick="newMath()">New</button></div>
+      <p id="mathMsg" class="msg"></p>
+    </div>
+
+    <!-- Memory -->
+    <div class="game-card">
+      <div class="game-icon">🧠</div>
+      <h3>Memory Match</h3>
+      <p>Find all matching pairs. Tap two cards to reveal.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <div id="memoryBoard" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0"></div>
+      <div class="row"><button class="btn small" onclick="newMemory()">🔀 New Game</button><span id="memoryInfo" class="muted">Pairs: 0/6</span></div>
+      <p id="memoryMsg" class="msg"></p>
+    </div>
+
+    <!-- Word -->
+    <div class="game-card">
+      <div class="game-icon">🔤</div>
+      <h3>Word Puzzle</h3>
+      <p>Unscramble the word and type the correct answer.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <div style="font-size:28px;font-weight:900;letter-spacing:4px;margin:18px 0;color:#ffb020" id="wordQ">----</div>
+      <p class="muted" id="wordHint" style="font-size:13px"></p>
+      <input id="wordAns" type="text" placeholder="Type the correct word" autocomplete="off">
+      <div class="row"><button class="btn primary full" onclick="checkWord()">Submit Word</button><button class="btn small" onclick="newWord()">New</button></div>
+      <p id="wordMsg" class="msg"></p>
+    </div>
+
+    <!-- Sequence -->
+    <div class="game-card">
+      <div class="game-icon">🔢</div>
+      <h3>Number Sequence</h3>
+      <p>Find the next number in the sequence.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <div style="font-size:28px;font-weight:900;margin:18px 0" id="seqQ">Loading...</div>
+      <input id="seqAns" type="number" placeholder="Next number">
+      <div class="row"><button class="btn primary full" onclick="checkSeq()">Submit Answer</button><button class="btn small" onclick="newSeq()">New</button></div>
+      <p id="seqMsg" class="msg"></p>
+    </div>
+
+    <!-- Mini pattern -->
+    <div class="game-card">
+      <div class="game-icon">🎯</div>
+      <h3>Quick Pick Puzzle</h3>
+      <p>Pick the odd one out.</p>
+      <div class="earn-tag">+ ₹0.5</div>
+      <p class="muted" id="oddPrompt" style="margin:10px 0">Which one is different?</p>
+      <div id="oddOptions" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0"></div>
+      <button class="btn small" onclick="newOdd()">New Puzzle</button>
+      <p id="oddMsg" class="msg"></p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><b>₹ CaptchaEarn</b> — Solve puzzles, earn rewards.</p>
+</footer>
+
+<script src="puzzle.js"></script>
+</body>
+</html>

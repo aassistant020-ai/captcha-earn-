@@ -7,18 +7,16 @@
 <style>
   * { box-sizing: border-box; }
   body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; background:#0b1020; color:#fff; }
-  .bar { display:flex; align-items:center; gap:12px; padding:10px 14px; background:#11162c; border-bottom:1px solid #232a4d; position:sticky; top:0; z-index:10; }
+  .bar { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#11162c; border-bottom:1px solid #232a4d; position:sticky; top:0; z-index:10; flex-wrap:wrap; }
   .brand { font-weight:800; color:#8b7bff; }
-  .badge { margin-left:auto; background:#2ee59d; color:#04150c; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; }
-  .timer { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; min-width:64px; text-align:center; }
-  .adframe { width:100%; height:calc(100vh - 116px); border:0; background:#fff; display:block; }
-  .foot { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#11162c; border-top:1px solid #232a4d; }
-  .note { color:#a9b0d0; font-size:12px; flex:1; }
-  button { background:#2ee59d; color:#04150c; border:0; border-radius:10px; padding:10px 16px; font-weight:800; cursor:pointer; }
-  button[disabled] { background:#3a4163; color:#a9b0d0; cursor:not-allowed; }
-  button.ghost { background:transparent; color:#fff; border:1px solid #3a4163; }
-  .skip { display:none; }
-  .skip.show { display:inline-block; }
+  .badge { background:#2ee59d; color:#04150c; padding:4px 10px; border-radius:999px; font-size:12px; font-weight:800; }
+  .right { margin-left:auto; display:flex; align-items:center; gap:10px; }
+  .timer-wrap { display:flex; align-items:center; gap:8px; background:#0a0f22; border:1px solid #2a3360; border-radius:12px; padding:6px 10px; }
+  .timer { font-size:28px; font-weight:800; font-variant-numeric:tabular-nums; min-width:52px; text-align:center; color:#ffb020; }
+  .skip { background:#2ee59d; color:#04150c; border:0; border-radius:10px; padding:10px 16px; font-weight:800; cursor:pointer; white-space:nowrap; }
+  .skip[disabled] { background:#3a4163; color:#a9b0d0; cursor:not-allowed; }
+  .adframe { width:100%; height:calc(100vh - 72px); border:0; background:#fff; display:block; }
+  .note { color:#a9b0d0; font-size:12px; width:100%; }
   .fallback { padding:24px; text-align:center; }
   .fallback a { color:#8b7bff; }
 </style>
@@ -27,14 +25,17 @@
 <div class="bar">
   <span class="brand">₹ CaptchaEarn</span>
   <span id="status" class="badge">Sponsored ad</span>
-  <span id="timer" class="timer">30</span>
+  <div class="right">
+    <div class="timer-wrap">
+      <span style="font-size:12px;color:#a9b0d0">Skip in</span>
+      <span id="timer" class="timer">30</span>
+      <span style="font-size:12px;color:#a9b0d0">sec</span>
+    </div>
+    <button id="skipBtn" class="skip" disabled onclick="finish()">Skip Ad</button>
+  </div>
+  <div class="note" id="note">Sponsored ad is loading. You can skip after the countdown ends.</div>
 </div>
 <iframe id="adframe" class="adframe" title="Sponsored advertisement" referrerpolicy="no-referrer"></iframe>
-<div class="foot">
-  <span class="note" id="note">Watch the sponsored page. Skip button appears after the timer.</span>
-  <button id="skipBtn" class="skip" onclick="finish()">Skip Ad →</button>
-  <button class="ghost" onclick="window.close()">Close</button>
-</div>
 <script>
 const params = new URLSearchParams(location.search);
 const url = params.get('url') || '';
@@ -52,21 +53,30 @@ if (!/^https?:\/\//i.test(url)) {
 
 let left = secs;
 timerEl.textContent = String(left);
+skipBtn.textContent = `Skip in ${left}s`;
 const iv = setInterval(() => {
-  if (document.hidden) return;
+  if (document.hidden) { note.textContent = 'Countdown paused — return to this tab.'; return; }
   left--;
-  timerEl.textContent = String(Math.max(0, left));
+  const show = Math.max(0, left);
+  timerEl.textContent = String(show);
   if (left <= 0) {
     clearInterval(iv);
     timerEl.textContent = '0';
-    skipBtn.classList.add('show');
-    note.textContent = 'You can now skip the ad and return to the site.';
+    skipBtn.disabled = false;
+    skipBtn.textContent = 'Skip Ad →';
+    note.textContent = 'Time is up. You can skip the ad now and return to claim your reward.';
+  } else {
+    skipBtn.textContent = `Skip in ${show}s`;
+    note.textContent = 'Sponsored ad is showing. Skip will unlock when the countdown ends.';
   }
 }, 1000);
 
 function finish() {
-  try { if (window.opener) window.opener.postMessage({ type: 'captch-earn-ad-finished' }, location.origin); } catch (e) {}
+  if (left > 0) return;
+  try { if (window.opener) window.opener.postMessage({ type: 'captcha-earn-ad-finished' }, location.origin); } catch (e) {}
   window.close();
+  // If window.close() is blocked, fall back.
+  setTimeout(() => { location.href = '/#games'; }, 300);
 }
 </script>
 </body>

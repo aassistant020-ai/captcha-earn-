@@ -12,12 +12,14 @@ try {
 }
 
 // ---- CaptchaEarn PWA service worker ----
-const CACHE_NAME = 'captcha-earn-v6';
+const CACHE_NAME = 'captcha-earn-v7';
 const SHELL_ASSETS = [
   '/',
   '/index.html',
   '/admin.html',
   '/ad.html',
+  '/puzzle.html',
+  '/puzzle.js',
   '/style.css',
   '/app.js',
   '/admin.js',
